@@ -88,6 +88,13 @@ class LuggMarkerViewManager :
     view.setScale(value.toFloat())
   }
 
+  // ViewProps' opacity, so Reanimated and Animated drive it like any view's. The
+  // marker view itself stays hidden; the provider applies it to the map marker.
+  @ReactProp(name = "opacity", defaultFloat = 1f)
+  override fun setOpacity(view: LuggMarkerView, opacity: Float) {
+    view.setOpacity(opacity)
+  }
+
   @ReactProp(name = "rasterize", defaultBoolean = true)
   override fun setRasterize(view: LuggMarkerView, value: Boolean) {
     view.setRasterize(value)
@@ -147,6 +154,10 @@ class LuggMarkerViewManager :
 
   override fun hideCallout(view: LuggMarkerView) {
     view.hideCallout()
+  }
+
+  override fun redraw(view: LuggMarkerView) {
+    view.redraw()
   }
 
   companion object {

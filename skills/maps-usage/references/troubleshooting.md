@@ -11,6 +11,7 @@ Common issues with `@lugg/maps`, organized by symptom.
 - [Camera doesn't move on mount](#camera-doesnt-move-on-mount)
 - [Buttons inside a callout don't respond](#buttons-inside-a-callout-dont-respond)
 - [Animated content inside a marker is frozen](#animated-content-inside-a-marker-is-frozen)
+- [Marker image stays blank after it loads](#marker-image-stays-blank-after-it-loads)
 - [Marker snaps back after dragging](#marker-snaps-back-after-dragging)
 - [Marker animation janks or re-renders every frame](#marker-animation-janks-or-re-renders-every-frame)
 - [Overlapping markers stack wrong](#overlapping-markers-stack-wrong)
@@ -89,7 +90,15 @@ Common issues with `@lugg/maps`, organized by symptom.
 
 **Cause:** Custom marker views are rasterized by default.
 
-**Fix:** `rasterize={false}` on that marker only. Keep the default for everything else — live marker views cost more during pan/zoom.
+**Fix:** `rasterize={false}` on that marker only. Keep the default for everything else — live marker views cost more during pan/zoom. To fade or grow the whole marker, animate its `opacity` and `scale` props instead.
+
+## Marker image stays blank after it loads
+
+**Symptom:** A rasterized marker shows its `<Image>` empty, or an old color, until something else changes.
+
+**Cause:** The bitmap is drawn again only when the view's size or children change. An image load keeps the size.
+
+**Fix:** `onLoad={() => markerRef.current?.redraw()}` on the image. On Android, also set `fadeDuration={0}`, or the redraw catches the fade-in.
 
 ## Marker snaps back after dragging
 

@@ -82,6 +82,12 @@ export interface MarkerPathProgressEvent {
 export interface MarkerRef {
   showCallout(): void;
   hideCallout(): void;
+  /**
+   * Renders a rasterized custom view into the marker's bitmap again. Call it when the view's content
+   * changes without a change to its size or children, such as an image that finishes loading.
+   * Does nothing for `rasterize={false}` and on web, where the view is live.
+   */
+  redraw(): void;
 }
 
 export interface MarkerProps {
@@ -118,12 +124,21 @@ export interface MarkerProps {
    */
   rotate?: number;
   /**
-   * Scale factor for the marker.
+   * Scale factor for the marker. A rasterized custom view is not rendered again for a scale
+   * change: its bitmap is resized, and rendered again once the scale stops changing.
    * @default 1
    */
   scale?: number;
   /**
+   * Opacity of the marker, from 0 to 1. The map applies it without rendering a rasterized custom
+   * view again, so fade a marker with `opacity` rather than with a style on its children.
+   * Works with Reanimated `animatedProps`.
+   * @default 1
+   */
+  opacity?: number;
+  /**
    * Rasterize custom marker view to bitmap for better performance.
+   * The bitmap is rendered again when the view's size or children change, and on `redraw()`.
    * Set to false if you need live view updates (e.g., animations).
    * On web, false positions the custom view between pixels instead of
    * rounding to whole pixels, for markers that move every frame. Markers with

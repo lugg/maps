@@ -462,7 +462,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
 // The SDK can drop marker icons set before any map in the process has finished
 // rendering, as on a cold start straight into a screen with markers. Set them
-// again once this map first renders.
+// again once this map first renders, from each marker's cached render.
 - (void)mapViewDidFinishTileRendering:(GMSMapView *)mapView {
   if (_didRenderTiles)
     return;
@@ -719,7 +719,20 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 }
 
 - (void)markerViewDidUpdate:(LuggMarkerView *)markerView {
+  // A scale or anchor change reuses the cached render; render the view again
+  // once the changes settle, in case its content changed meanwhile
+  BOOL reusesIcon = markerView.styleChanged && markerView.hasIconImage;
   [self syncMarkerView:markerView restyle:markerView.styleChanged];
+  if (reusesIcon) {
+    [markerView setNeedsIconRefresh];
+  }
+}
+
+- (void)markerViewNeedsRedraw:(LuggMarkerView *)markerView {
+  GMSAdvancedMarker *marker = (GMSAdvancedMarker *)markerView.marker;
+  if (marker && markerView.hasCustomView && markerView.rasterize) {
+    marker.icon = [markerView createScaledIconImage];
+  }
 }
 
 #pragma mark - PolylineViewDelegate
@@ -815,11 +828,12 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   if (marker.draggable != markerView.draggable) {
     marker.draggable = markerView.draggable;
   }
-  // Restyling re-rasterizes the icon, so position and rotation updates skip it
+  // Restyling sets the icon again, so position and rotation updates skip it
   if (restyle) {
     [self applyMarkerStyle:markerView marker:marker];
   } else {
     [self applyMarkerRotation:markerView marker:marker];
+    [self applyMarkerOpacity:markerView marker:marker];
   }
   [self applyPathForMarkerView:markerView marker:marker];
 }
@@ -887,6 +901,21 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
     marker.groundAnchor = CGPointMake(0.5, 1);
   }
   [self applyMarkerRotation:markerView marker:marker];
+  [self applyMarkerOpacity:markerView marker:marker];
+}
+
+// The SDK doesn't fade icon views, so a live icon view fades itself
+- (void)applyMarkerOpacity:(LuggMarkerView *)markerView
+                    marker:(GMSAdvancedMarker *)marker {
+  BOOL live = markerView.hasCustomView && !markerView.rasterize;
+  float opacity = live ? 1 : (float)markerView.opacity;
+  if (marker.opacity != opacity) {
+    marker.opacity = opacity;
+  }
+  CGFloat alpha = live ? markerView.opacity : 1;
+  if (markerView.iconView.alpha != alpha) {
+    markerView.iconView.alpha = alpha;
+  }
 }
 
 // Live icon views rotate (and scale) in their transform; the rest rotate the

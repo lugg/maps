@@ -38,8 +38,9 @@ import { MapView, Marker } from '@lugg/maps';
 | `anchor` | `Point` | `{x: 0.5, y: 1}` | Anchor point for custom views |
 | `zIndex` | `number` | - | Z-index for marker ordering. Higher values render on top |
 | `rotate` | `number` | `0` | Rotation angle in degrees clockwise from north |
-| `scale` | `number` | `1` | Scale factor for the marker |
-| `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
+| `scale` | `number` | `1` | Scale factor for the marker. A rasterized custom view is resized, not drawn again, while the scale changes. See [Animating Markers](#animating-markers) |
+| `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. A transparent marker still takes presses |
+| `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). The bitmap is drawn again when the view's size or children change, and on `redraw()`. On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
 | `centerOnPress` | `boolean` | `true` | Whether the map centers on the marker when pressed |
 | `draggable` | `boolean` | `false` | Whether the marker can be dragged by the user |
 | `path` | [`MarkerPath`](#markerpath) | - | Moves the marker along a route natively. While set, `coordinate` is ignored, and so is `rotate` when the path rotates the marker |
@@ -75,12 +76,16 @@ markerRef.current?.showCallout();
 
 // Hide callout
 markerRef.current?.hideCallout();
+
+// Draw a rasterized custom view again, e.g. after its image loads
+markerRef.current?.redraw();
 ```
 
 | Method | Description |
 |--------|-------------|
 | `showCallout()` | Show the marker's callout. No-op if no callout or title is set |
 | `hideCallout()` | Hide the marker's callout |
+| `redraw()` | Draw a rasterized custom view into the marker's bitmap again. No-op with `rasterize={false}` and on web |
 
 ## Draggable Markers
 
@@ -182,6 +187,46 @@ Use the `children` prop to render a custom marker view. The `anchor` prop contro
 - `{ x: 1, y: 0 }` - top right
 - `{ x: 0.5, y: 0.5 }` - center
 - `{ x: 0.5, y: 1 }` - bottom center **(default)**
+
+### Rasterized Views
+
+On iOS and Android, a custom view with `rasterize` (the default) is drawn once into a bitmap, which the map shows. Drawing runs the view's shadows on the CPU, on the main thread, so the bitmap is kept and drawn again only when:
+
+- the view's size or children change,
+- `rasterize` changes,
+- you call `redraw()`,
+- or 150 ms after `scale` or `anchor` stops changing, so the bitmap is sharp at the new size and shows any change made meanwhile.
+
+A change inside the view that keeps its size, such as an image that finishes loading or a new color, needs a `redraw()`:
+
+```tsx
+const markerRef = useRef<Marker>(null);
+
+<Marker ref={markerRef} coordinate={store.coordinate}>
+  <Image source={{ uri: store.logoUrl }} onLoad={() => markerRef.current?.redraw()} />
+</Marker>
+```
+
+Leave room in the view for its shadow: the bitmap has the view's bounds.
+
+### Animating Markers
+
+Animate `scale` and `opacity` on the marker, not styles on its children. Both work with Reanimated `animatedProps`, and neither draws the view again on each frame. A style animated inside a rasterized view doesn't show until the view is drawn again.
+
+```tsx
+const AnimatedMarker = Animated.createAnimatedComponent(Marker);
+
+const animatedProps = useAnimatedProps(() => ({
+  scale: 0.6 + 0.4 * appear.value,
+  opacity: selected.value ? 1 : 0.25,
+}));
+
+<AnimatedMarker coordinate={coordinate} animatedProps={animatedProps}>
+  <Pin />
+</AnimatedMarker>
+```
+
+For an animation that has to run inside the view, set `rasterize={false}` while it runs.
 
 ## Callout
 

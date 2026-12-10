@@ -13,6 +13,9 @@
 using namespace facebook::react;
 using namespace luggmaps::events;
 
+// Same settle delay as the Apple provider's rasterize debounce
+static const int64_t kIconRefreshDelay = 150 * NSEC_PER_MSEC;
+
 static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   return props.pathCoordinates.size() >= 2 &&
          props.pathTimes.size() == props.pathCoordinates.size();
@@ -148,15 +151,21 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   NSInteger _zIndex;
   CLLocationDegrees _rotate;
   CGFloat _scale;
+  CGFloat _opacity;
   BOOL _rasterize;
   BOOL _centerOnPress;
   BOOL _draggable;
   BOOL _didUpdateProps;
+  BOOL _needsUpdate;
   BOOL _styleChanged;
   LuggMarkerPath *_path;
   BOOL _didLayout;
   UIView *_iconView;
   LuggCalloutView *_calloutView;
+  UIImage *_iconImage;
+  CGFloat _iconImageScale;
+  CGSize _iconImageSize;
+  NSUInteger _iconRefreshGeneration;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider {
@@ -175,6 +184,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
     _zIndex = 0;
     _rotate = 0;
     _scale = 1;
+    _opacity = 1;
     _rasterize = YES;
     _centerOnPress = YES;
     _didLayout = NO;
@@ -211,14 +221,20 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   _markerDescription =
       [NSString stringWithUTF8String:newViewProps.description.c_str()];
   CGPoint anchor = CGPointMake(newViewProps.anchor.x, newViewProps.anchor.y);
+  BOOL rasterizeChanged = newViewProps.rasterize != _rasterize;
+  if (!_didUpdateProps || rasterizeChanged) {
+    [self invalidateIconImage];
+  }
   _styleChanged = !_didUpdateProps || !CGPointEqualToPoint(anchor, _anchor) ||
-                  newViewProps.scale != _scale ||
-                  newViewProps.rasterize != _rasterize;
+                  newViewProps.scale != _scale || rasterizeChanged;
   _didUpdateProps = YES;
+  _needsUpdate = YES;
   _anchor = anchor;
   _zIndex = newViewProps.zIndex.value_or(0);
   _rotate = newViewProps.rotate;
   _scale = newViewProps.scale;
+  // ViewProps' opacity, so Reanimated and Animated drive it like any view's
+  _opacity = newViewProps.opacity;
   _rasterize = newViewProps.rasterize;
   _centerOnPress = newViewProps.centerOnPress;
   _draggable = newViewProps.draggable;
@@ -231,7 +247,10 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask {
   [super finalizeUpdates:updateMask];
 
-  if (updateMask & RNComponentViewUpdateMaskProps) {
+  // Synchronous UI-thread updates (Reanimated, Animated) finalize with an
+  // empty mask
+  if ((updateMask & RNComponentViewUpdateMaskProps) || _needsUpdate) {
+    _needsUpdate = NO;
     if ([self.delegate respondsToSelector:@selector(markerViewDidUpdate:)]) {
       [self.delegate markerViewDidUpdate:self];
     }
@@ -245,6 +264,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
     _calloutView = (LuggCalloutView *)childComponentView;
   } else {
     [_iconView insertSubview:childComponentView atIndex:index];
+    [self invalidateIconImage];
   }
   _didLayout = NO;
   [self setNeedsLayout];
@@ -257,6 +277,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
     _calloutView = nil;
   } else {
     [childComponentView removeFromSuperview];
+    [self invalidateIconImage];
   }
   _didLayout = NO;
   [self setNeedsLayout];
@@ -287,6 +308,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
   if (!_didLayout) {
     _didLayout = YES;
+    [self invalidateIconImage];
     [self.delegate markerViewDidLayout:self];
   }
 }
@@ -323,6 +345,10 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   return _scale;
 }
 
+- (CGFloat)opacity {
+  return _opacity;
+}
+
 - (BOOL)rasterize {
   return _rasterize;
 }
@@ -349,6 +375,10 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
 - (BOOL)didLayout {
   return _didLayout;
+}
+
+- (BOOL)hasIconImage {
+  return _iconImage != nil;
 }
 
 - (UIView *)iconView {
@@ -378,22 +408,58 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
 - (UIImage *)createScaledIconImage {
   CGSize size = _iconView.bounds.size;
-  if (size.width <= 0 || size.height <= 0) {
+  if (size.width <= 0 || size.height <= 0 || _scale <= 0) {
     return nil;
   }
 
-  CGSize scaledSize = CGSizeMake(size.width * _scale, size.height * _scale);
+  // Rendering runs the view's shadows and blurs on the CPU, so a render is
+  // kept until the view changes. Scale changes resize it with the image scale
+  // alone. It renders at no less than screen resolution, so shrinking stays
+  // sharp; growing past it stretches until setNeedsIconRefresh renders again.
+  if (!_iconImage || !CGSizeEqualToSize(_iconImageSize, size)) {
+    UIGraphicsImageRendererFormat *format =
+        [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = [UIScreen mainScreen].scale * MAX(_scale, 1);
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+    _iconImage =
+        [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+          [self->_iconView.layer renderInContext:context.CGContext];
+        }];
+    _iconImageScale = format.scale;
+    _iconImageSize = size;
+  }
 
-  UIGraphicsImageRendererFormat *format =
-      [UIGraphicsImageRendererFormat defaultFormat];
-  format.scale = [UIScreen mainScreen].scale;
-  UIGraphicsImageRenderer *renderer =
-      [[UIGraphicsImageRenderer alloc] initWithSize:scaledSize format:format];
+  // A new image each time: the SDKs skip an icon they already have, and
+  // re-setting it is how dropped icons come back.
+  return [UIImage imageWithCGImage:_iconImage.CGImage
+                             scale:_iconImageScale / _scale
+                       orientation:UIImageOrientationUp];
+}
 
-  return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-    CGContextScaleCTM(context.CGContext, self->_scale, self->_scale);
-    [self->_iconView.layer renderInContext:context.CGContext];
-  }];
+- (void)invalidateIconImage {
+  _iconImage = nil;
+}
+
+- (void)setNeedsIconRefresh {
+  NSUInteger generation = ++_iconRefreshGeneration;
+  __weak LuggMarkerView *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kIconRefreshDelay),
+                 dispatch_get_main_queue(), ^{
+                   LuggMarkerView *strongSelf = weakSelf;
+                   if (strongSelf &&
+                       strongSelf->_iconRefreshGeneration == generation) {
+                     [strongSelf redraw];
+                   }
+                 });
+}
+
+- (void)redraw {
+  _iconRefreshGeneration++;
+  [self invalidateIconImage];
+  if ([self.delegate respondsToSelector:@selector(markerViewNeedsRedraw:)]) {
+    [self.delegate markerViewNeedsRedraw:self];
+  }
 }
 
 - (void)emitPressEventWithPoint:(CGPoint)point {
@@ -445,6 +511,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   _iconView.layer.anchorPoint = CGPointMake(0.5, 0.5);
   _iconView.frame = CGRectMake(0, 0, _iconView.bounds.size.width,
                                _iconView.bounds.size.height);
+  _iconView.alpha = 1;
   // Static providers hide the icon view until positioned
   _iconView.hidden = NO;
 }
@@ -468,8 +535,11 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 - (void)prepareForRecycle {
   [super prepareForRecycle];
   _didUpdateProps = NO;
+  _needsUpdate = NO;
   _didLayout = NO;
   _calloutView = nil;
+  _iconRefreshGeneration++;
+  [self invalidateIconImage];
   self.marker = nil;
   self.delegate = nil;
   [self resetIconViewTransform];

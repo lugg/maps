@@ -815,6 +815,7 @@ class GoogleMapProvider(private val context: Context) :
       if (zIndex != markerView.zIndex) zIndex = markerView.zIndex
       if (rotation != markerView.displayRotation) rotation = markerView.displayRotation
       if (isDraggable != markerView.draggable) isDraggable = markerView.draggable
+      if (alpha != markerView.opacity) alpha = markerView.opacity
     }
     updatePathMarker(markerView)
 
@@ -854,6 +855,7 @@ class GoogleMapProvider(private val context: Context) :
     marker.zIndex = markerView.zIndex
     marker.rotation = markerView.displayRotation
     marker.isDraggable = markerView.draggable
+    marker.alpha = markerView.opacity
 
     markerView.marker = marker
     markerToViewMap[marker] = markerView
@@ -903,6 +905,7 @@ class GoogleMapProvider(private val context: Context) :
   private fun removeLiveMarker(markerView: LuggMarkerView) {
     markerView.onUpdate = null
     val contentView = markerView.contentView
+    contentView.alpha = 1f
     (contentView.parent as? android.view.ViewGroup)?.removeView(contentView)
     liveMarkerViews.remove(markerView)
   }
@@ -920,6 +923,7 @@ class GoogleMapProvider(private val context: Context) :
     val point = map.projection.toScreenLocation(LatLng(markerView.displayLatitude, markerView.displayLongitude))
     contentView.translationX = point.x - contentView.width * markerView.anchorX
     contentView.translationY = point.y - contentView.height * markerView.anchorY
+    contentView.alpha = markerView.opacity
     contentView.visibility = View.VISIBLE
   }
 

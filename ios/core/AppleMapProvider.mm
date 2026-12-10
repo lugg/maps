@@ -849,6 +849,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     markerAnnotationView.layer.zPosition = markerView.zIndex;
     markerAnnotationView.zPriority = markerView.zIndex;
     markerAnnotationView.draggable = markerView.draggable;
+    markerAnnotationView.alpha = markerView.opacity;
     [self applyCalloutView:markerView annotationView:markerAnnotationView];
     [self addCenterTapGesture:markerAnnotationView];
     markerAnnotation.annotationView = markerAnnotationView;
@@ -863,6 +864,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   annotationView.layer.zPosition = markerView.zIndex;
   annotationView.zPriority = markerView.zIndex;
   annotationView.draggable = markerView.draggable;
+  annotationView.alpha = markerView.opacity;
   [self addCenterTapGesture:annotationView];
 
   [self applyCalloutView:markerView annotationView:annotationView];
@@ -1203,6 +1205,18 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   [self syncMarkerView:markerView restyle:markerView.styleChanged];
 }
 
+- (void)markerViewNeedsRedraw:(LuggMarkerView *)markerView {
+  AppleMarkerAnnotation *annotation =
+      (AppleMarkerAnnotation *)markerView.marker;
+  MKAnnotationView *annotationView = annotation.annotationView;
+  // A pending rasterize renders the view anyway
+  if (!annotationView || annotation.pendingScaleAnimation ||
+      !markerView.hasCustomView || !markerView.rasterize) {
+    return;
+  }
+  annotationView.image = [markerView createScaledIconImage];
+}
+
 - (void)syncMarkerView:(LuggMarkerView *)markerView restyle:(BOOL)restyle {
   AppleMarkerAnnotation *annotation =
       (AppleMarkerAnnotation *)markerView.marker;
@@ -1226,6 +1240,9 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   MKAnnotationView *annotationView = annotation.annotationView;
   if (annotationView) {
     annotationView.draggable = markerView.draggable;
+    if (annotationView.alpha != markerView.opacity) {
+      annotationView.alpha = markerView.opacity;
+    }
     annotationView.layer.zPosition = markerView.zIndex;
     annotationView.zPriority = markerView.zIndex;
     [self applyCalloutView:markerView annotationView:annotationView];
@@ -1366,6 +1383,8 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     dispatch_block_t rasterizeBlock =
         dispatch_block_create((dispatch_block_flags_t)0, ^{
           annotation.pendingScaleAnimation = nil;
+          // The live view may have changed while it showed
+          [markerView invalidateIconImage];
           annotationView.image = [markerView createScaledIconImage];
           [iconView removeFromSuperview];
           [markerView resetIconViewTransform];

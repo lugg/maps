@@ -43,6 +43,7 @@ interface SetEdgeInsetsOptions { duration?: number }
 |--------|-----------|-------------|
 | `showCallout` | `() => void` | Open the callout. No-op without `callout`, `title`, or `description` |
 | `hideCallout` | `() => void` | Close the callout |
+| `redraw` | `() => void` | Draw a rasterized custom view into its bitmap again (e.g. image `onLoad`). No-op with `rasterize={false}` and on web |
 
 Only one callout is open per map; showing one closes the others.
 

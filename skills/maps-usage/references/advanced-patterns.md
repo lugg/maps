@@ -99,7 +99,7 @@ Name the ref map `globalThis.Map` when `Map` collides with your map component.
 
 ## Animated marker along a route
 
-Drive `coordinate`, `rotate`, `scale`, and `zIndex` from Reanimated shared values with `animatedProps`, on every platform. No re-renders per frame.
+Drive `coordinate`, `rotate`, `scale`, `opacity`, and `zIndex` from Reanimated shared values with `animatedProps`, on every platform. No re-renders per frame, and no redraws of a rasterized view.
 
 ```tsx
 import Animated, { Easing, useAnimatedProps, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
