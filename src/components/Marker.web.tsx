@@ -246,7 +246,7 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
     useEffect(() => {
       latest.current.scale = scale;
     }, [scale]);
-    useEffect(() => {
+    useLayoutEffect(() => {
       latest.current.opacity = opacity;
       const marker = markerElementRef.current;
       if (marker) marker.style.opacity = toOpacity(opacity);
@@ -256,7 +256,7 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
     }, [zIndex]);
 
     // vis.gl recreates the marker from props, so restore the latest values.
-    useEffect(() => {
+    useLayoutEffect(() => {
       markerElementRef.current = markerElement;
       if (markerElement) applyNativeProps(latest.current);
     }, [markerElement, applyNativeProps]);

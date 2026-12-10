@@ -719,11 +719,8 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 }
 
 - (void)markerViewDidUpdate:(LuggMarkerView *)markerView {
-  // A scale or anchor change reuses the cached render; render the view again
-  // once the changes settle, in case its content changed meanwhile
-  BOOL reusesIcon = markerView.styleChanged && markerView.hasIconImage;
   [self syncMarkerView:markerView restyle:markerView.styleChanged];
-  if (reusesIcon) {
+  if (markerView.styleChanged && markerView.needsIconRedrawForScale) {
     [markerView setNeedsIconRefresh];
   }
 }
@@ -883,9 +880,14 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
 - (void)applyMarkerStyle:(LuggMarkerView *)markerView
                   marker:(GMSAdvancedMarker *)marker {
+  // Apply opacity first so switching from a live icon view resets
+  // iconView.alpha to 1 before rasterizing it into a bitmap
+  [self applyMarkerOpacity:markerView marker:marker];
   if (markerView.hasCustomView) {
     if (markerView.rasterize) {
-      marker.iconView = nil;
+      if (marker.iconView) {
+        marker.iconView = nil;
+      }
       marker.icon = [markerView createScaledIconImage];
     } else {
       UIView *iconView = markerView.iconView;
@@ -894,14 +896,22 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
         marker.iconView = iconView;
       }
     }
-    marker.groundAnchor = markerView.anchor;
+    if (!CGPointEqualToPoint(marker.groundAnchor, markerView.anchor)) {
+      marker.groundAnchor = markerView.anchor;
+    }
   } else {
-    marker.iconView = nil;
-    marker.icon = nil;
-    marker.groundAnchor = CGPointMake(0.5, 1);
+    if (marker.iconView) {
+      marker.iconView = nil;
+    }
+    if (marker.icon) {
+      marker.icon = nil;
+    }
+    CGPoint defaultAnchor = CGPointMake(0.5, 1);
+    if (!CGPointEqualToPoint(marker.groundAnchor, defaultAnchor)) {
+      marker.groundAnchor = defaultAnchor;
+    }
   }
   [self applyMarkerRotation:markerView marker:marker];
-  [self applyMarkerOpacity:markerView marker:marker];
 }
 
 // The SDK doesn't fade icon views, so a live icon view fades itself

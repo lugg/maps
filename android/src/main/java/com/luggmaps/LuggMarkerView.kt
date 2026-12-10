@@ -168,18 +168,30 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     return BitmapDescriptorFactory.fromBitmap(bitmap)
   }
 
+  private fun needsIconRedrawForScale(): Boolean {
+    val cached = contentBitmap ?: return false
+    val (width, height) = measureContentBounds()
+    if (width <= 0 || height <= 0) return false
+    val scaledWidth = (width * scale).toInt()
+    val scaledHeight = (height * scale).toInt()
+    return scaledWidth > cached.width || scaledHeight > cached.height
+  }
+
   fun invalidateIcon() {
+    iconRefreshRunnable?.let { removeCallbacks(it) }
+    iconRefreshRunnable = null
     contentBitmap = null
   }
 
-  // Draws the content view again once scale changes settle, for content that
-  // changed without a layout change
+  // Draws the content view again once scale settles above the cached bitmap's
+  // resolution
   private fun refreshIconLater() {
     iconRefreshRunnable?.let { removeCallbacks(it) }
     val runnable = Runnable {
       iconRefreshRunnable = null
+      if (!rasterize || !needsIconRedrawForScale()) return@Runnable
       invalidateIcon()
-      if (rasterize) applyIconToMarker()
+      applyIconToMarker()
     }
     iconRefreshRunnable = runnable
     postDelayed(runnable, ICON_REFRESH_DELAY_MS)
@@ -218,15 +230,14 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   }
 
   fun applyScaleToMarker() {
-    val m = marker ?: return
-    if (!hasCustomView) return
+    if (marker == null || !hasCustomView) return
 
     scaleUpdateRunnable?.let { removeCallbacks(it) }
     scaleUpdateRunnable = Runnable {
+      val m = marker ?: return@Runnable
       if (rasterize) {
-        val reused = contentBitmap != null
         createContentBitmap()?.let { m.setIcon(it) }
-        if (reused) refreshIconLater()
+        if (needsIconRedrawForScale()) refreshIconLater()
       } else {
         layoutContentView()
         onUpdate?.invoke()
@@ -366,7 +377,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   }
 
   fun setOpacity(opacity: Float) {
-    this.opacity = opacity
+    this.opacity = if (opacity.isNaN()) 1f else maxOf(0f, minOf(opacity, 1f))
   }
 
   fun setRasterize(rasterize: Boolean) {
@@ -476,8 +487,6 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   fun onDropViewInstance() {
     scaleUpdateRunnable?.let { removeCallbacks(it) }
     scaleUpdateRunnable = null
-    iconRefreshRunnable?.let { removeCallbacks(it) }
-    iconRefreshRunnable = null
     invalidateIcon()
     onUpdate = null
     didLayout = false

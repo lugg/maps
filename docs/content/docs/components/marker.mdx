@@ -195,12 +195,12 @@ On iOS and Android, a custom view with `rasterize` (the default) is drawn once i
 - the view's size or children change,
 - `rasterize` changes,
 - you call `redraw()`,
-- or 150 ms after `scale` or `anchor` stops changing, so the bitmap is sharp at the new size and shows any change made meanwhile.
+- or 150 ms after `scale` settles above the bitmap's rendered size, so a grown marker ends sharp.
 
 A change inside the view that keeps its size, such as an image that finishes loading or a new color, needs a `redraw()`:
 
 ```tsx
-const markerRef = useRef<Marker>(null);
+const markerRef = useRef<MarkerRef>(null);
 
 <Marker ref={markerRef} coordinate={store.coordinate}>
   <Image source={{ uri: store.logoUrl }} onLoad={() => markerRef.current?.redraw()} />

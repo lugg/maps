@@ -195,7 +195,7 @@ Static-mode behavior notes:
 | `anchor` | `Point` | `{x: 0.5, y: 1}` | 🍎🅶🤖🌐 | Fraction of the custom view placed at the coordinate. `{0.5, 1}` bottom-center (pin), `{0.5, 0.5}` center |
 | `zIndex` | `number` | — | 🍎🅶🤖🌐 | Higher renders on top. Animatable |
 | `rotate` | `number` | `0` | 🍎🅶🤖🌐 | Degrees clockwise from north. Animatable |
-| `scale` | `number` | `1` | 🍎🅶🤖🌐 | Scale factor. Animatable. Resizes the bitmap; the view is drawn again 150 ms after it settles |
+| `scale` | `number` | `1` | 🍎🅶🤖🌐 | Scale factor. Animatable. Resizes the bitmap; drawn again 150 ms after it settles above the rendered size |
 | `opacity` | `number` | `1` | 🍎🅶🤖🌐 | Marker opacity, 0–1. Animatable. Never redraws the bitmap. Still takes presses at 0 |
 | `rasterize` | `boolean` | `true` | 🍎🅶🤖🌐 | Rasterize the custom view to a bitmap, drawn again on size/children changes and `redraw()`. `false` keeps a live view for content that animates internally. On web, `false` positions the custom view between pixels for markers moved every frame. Markers with `title`, `callout` or `draggable` keep whole pixels |
 | `centerOnPress` | `boolean` | `true` | 🍎🅶🤖🌐 | Center the map on the marker when tapped |

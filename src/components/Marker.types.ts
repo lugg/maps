@@ -125,7 +125,8 @@ export interface MarkerProps {
   rotate?: number;
   /**
    * Scale factor for the marker. A rasterized custom view is not rendered again for a scale
-   * change: its bitmap is resized, and rendered again once the scale stops changing.
+   * change: its bitmap is resized, and rendered again once the scale settles above the bitmap's
+   * rendered size.
    * @default 1
    */
   scale?: number;

@@ -1,6 +1,6 @@
 import { Marker } from '@lugg/maps';
 import type { Coordinate } from '@lugg/maps';
-import { useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useRef } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedProps,
@@ -62,7 +62,7 @@ const StorePin = ({
   faded,
   onPress,
 }: StorePinProps) => {
-  const markerRef = useRef<Marker>(null);
+  const markerRef = useRef<ComponentRef<typeof Marker>>(null);
   const appear = useSharedValue(0);
   const grow = useSharedValue(selected ? 1 : 0);
   const fade = useSharedValue(faded ? 1 : 0);

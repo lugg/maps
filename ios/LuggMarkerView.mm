@@ -234,7 +234,8 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   _rotate = newViewProps.rotate;
   _scale = newViewProps.scale;
   // ViewProps' opacity, so Reanimated and Animated drive it like any view's
-  _opacity = newViewProps.opacity;
+  CGFloat opacity = newViewProps.opacity;
+  _opacity = isnan(opacity) ? 1.0 : MIN(MAX(opacity, 0.0), 1.0);
   _rasterize = newViewProps.rasterize;
   _centerOnPress = newViewProps.centerOnPress;
   _draggable = newViewProps.draggable;
@@ -377,8 +378,9 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   return _didLayout;
 }
 
-- (BOOL)hasIconImage {
-  return _iconImage != nil;
+- (BOOL)needsIconRedrawForScale {
+  return _iconImage != nil &&
+         [UIScreen mainScreen].scale * _scale > _iconImageScale + 0.001;
 }
 
 - (UIView *)iconView {
@@ -408,7 +410,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
 - (UIImage *)createScaledIconImage {
   CGSize size = _iconView.bounds.size;
-  if (size.width <= 0 || size.height <= 0 || _scale <= 0) {
+  if (size.width <= 0 || size.height <= 0 || !(_scale > 0)) {
     return nil;
   }
 
@@ -438,6 +440,7 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 }
 
 - (void)invalidateIconImage {
+  _iconRefreshGeneration++;
   _iconImage = nil;
 }
 
@@ -448,14 +451,14 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
                  dispatch_get_main_queue(), ^{
                    LuggMarkerView *strongSelf = weakSelf;
                    if (strongSelf &&
-                       strongSelf->_iconRefreshGeneration == generation) {
+                       strongSelf->_iconRefreshGeneration == generation &&
+                       [strongSelf needsIconRedrawForScale]) {
                      [strongSelf redraw];
                    }
                  });
 }
 
 - (void)redraw {
-  _iconRefreshGeneration++;
   [self invalidateIconImage];
   if ([self.delegate respondsToSelector:@selector(markerViewNeedsRedraw:)]) {
     [self.delegate markerViewNeedsRedraw:self];
@@ -538,7 +541,6 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   _needsUpdate = NO;
   _didLayout = NO;
   _calloutView = nil;
-  _iconRefreshGeneration++;
   [self invalidateIconImage];
   self.marker = nil;
   self.delegate = nil;

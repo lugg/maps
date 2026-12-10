@@ -68,9 +68,9 @@ static inline double LuggWallClockMilliseconds(void) {
 @property(nonatomic, readonly, nullable) LuggMarkerPath *path;
 @property(nonatomic, readonly) BOOL hasCustomView;
 @property(nonatomic, readonly) BOOL didLayout;
-// Whether createScaledIconImage has a render of the icon view to scale,
-// instead of rendering the view again
-@property(nonatomic, readonly) BOOL hasIconImage;
+// Whether `scale` is above the cached render's resolution, so a redraw will
+// sharpen it
+@property(nonatomic, readonly) BOOL needsIconRedrawForScale;
 @property(nonatomic, readonly) UIView *iconView;
 @property(nonatomic, readonly, nullable) LuggCalloutView *calloutView;
 @property(nonatomic, weak, nullable) id<LuggMarkerViewDelegate> delegate;
@@ -81,8 +81,8 @@ static inline double LuggWallClockMilliseconds(void) {
 // otherwise wraps the cached bitmap at the new size, with no drawing.
 - (nullable UIImage *)createScaledIconImage;
 - (void)invalidateIconImage;
-// Renders the icon view again once scale and anchor changes settle, for
-// content that changed without a layout change
+// Renders the icon view again once scale settles above the cached bitmap's
+// resolution
 - (void)setNeedsIconRefresh;
 - (void)resetIconViewTransform;
 - (void)emitPressEventWithPoint:(CGPoint)point;
