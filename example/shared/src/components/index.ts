@@ -9,6 +9,7 @@ export { CrewMarker } from './CrewMarker';
 export type { CrewMotion } from './CrewMarker';
 export { TrackedMarker } from './TrackedMarker';
 export { PickupIcon } from './PickupIcon';
+export { StorePins } from './StorePins';
 export { MapTypeButton } from './MapTypeButton';
 
 export type MarkerData = {
