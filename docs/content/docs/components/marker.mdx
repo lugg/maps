@@ -40,7 +40,7 @@ import { MapView, Marker } from '@lugg/maps';
 | `rotate` | `number` | `0` | Rotation angle in degrees clockwise from north |
 | `scale` | `number` | `1` | Scale factor for the marker. A rasterized custom view is resized, not drawn again, while the scale changes. See [Animating Markers](#animating-markers) |
 | `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. A transparent marker still takes presses |
-| `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). The bitmap is drawn again when the view's size or children change, and on `redraw()`. On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
+| `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). The bitmap is drawn again when the view's size or children change, and on `redraw()`. Set `false` when the marker mounts: on Apple Maps and Android, a later switch keeps the bitmap. On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
 | `centerOnPress` | `boolean` | `true` | Whether the map centers on the marker when pressed |
 | `draggable` | `boolean` | `false` | Whether the marker can be dragged by the user |
 | `path` | [`MarkerPath`](#markerpath) | - | Moves the marker along a route natively. While set, `coordinate` is ignored, and so is `rotate` when the path rotates the marker |
@@ -197,6 +197,8 @@ On iOS and Android, a custom view with `rasterize` (the default) is drawn once i
 - you call `redraw()`,
 - or 150 ms after `scale` settles above the bitmap's rendered size, so a grown marker ends sharp.
 
+On Apple Maps, the bitmap is also drawn again 150 ms after any `scale` or `anchor` change.
+
 A change inside the view that keeps its size, such as an image that finishes loading or a new color, needs a `redraw()`:
 
 ```tsx
@@ -206,6 +208,8 @@ const markerRef = useRef<MarkerRef>(null);
   <Image source={{ uri: store.logoUrl }} onLoad={() => markerRef.current?.redraw()} />
 </Marker>
 ```
+
+On Android, React Native's `<Image>` with a remote source doesn't load inside a rasterized view, and `redraw()` draws it empty. Mount that marker with `rasterize={false}`.
 
 Leave room in the view for its shadow: the bitmap has the view's bounds.
 
@@ -226,7 +230,7 @@ const animatedProps = useAnimatedProps(() => ({
 </AnimatedMarker>
 ```
 
-For an animation that has to run inside the view, set `rasterize={false}` while it runs.
+For an animation that has to run inside the view, mount the marker with `rasterize={false}`. On Apple Maps and Android, a mounted marker switched from `true` to `false` keeps showing its bitmap.
 
 ## Callout
 

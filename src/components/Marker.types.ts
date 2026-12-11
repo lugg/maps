@@ -126,7 +126,7 @@ export interface MarkerProps {
   /**
    * Scale factor for the marker. A rasterized custom view is not rendered again for a scale
    * change: its bitmap is resized, and rendered again once the scale settles above the bitmap's
-   * rendered size.
+   * rendered size. On Apple Maps, it is rendered again once any scale change settles.
    * @default 1
    */
   scale?: number;
@@ -140,7 +140,8 @@ export interface MarkerProps {
   /**
    * Rasterize custom marker view to bitmap for better performance.
    * The bitmap is rendered again when the view's size or children change, and on `redraw()`.
-   * Set to false if you need live view updates (e.g., animations).
+   * Set to false if you need live view updates (e.g., animations), when the marker mounts:
+   * on Apple Maps and Android, a later switch to false keeps the bitmap.
    * On web, false positions the custom view between pixels instead of
    * rounding to whole pixels, for markers that move every frame. Markers with
    * `title`, `callout` or `draggable` keep whole-pixel positioning.

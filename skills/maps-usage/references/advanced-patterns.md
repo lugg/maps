@@ -405,6 +405,7 @@ jest.mock('@lugg/maps', () => {
           reload: jest.fn(),
           showCallout: jest.fn(),
           hideCallout: jest.fn(),
+          redraw: jest.fn(),
         }));
         return React.createElement(View, { ...props, testID: props.testID ?? name }, props.children);
       }),

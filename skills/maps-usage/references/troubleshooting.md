@@ -90,7 +90,7 @@ Common issues with `@lugg/maps`, organized by symptom.
 
 **Cause:** Custom marker views are rasterized by default.
 
-**Fix:** `rasterize={false}` on that marker only. Keep the default for everything else — live marker views cost more during pan/zoom. To fade or grow the whole marker, animate its `opacity` and `scale` props instead.
+**Fix:** `rasterize={false}` on that marker only, from mount (on Apple Maps and Android, switching later keeps the bitmap). Keep the default for everything else — live marker views cost more during pan/zoom. To fade or grow the whole marker, animate its `opacity` and `scale` props instead.
 
 ## Marker image stays blank after it loads
 
@@ -98,7 +98,7 @@ Common issues with `@lugg/maps`, organized by symptom.
 
 **Cause:** The bitmap is drawn again only when the view's size or children change. An image load keeps the size.
 
-**Fix:** `onLoad={() => markerRef.current?.redraw()}` on the image (for example `<Image>` on iOS or an SVG `<Image>`). When an Android image uses fade-in, also set `fadeDuration={0}` so the redraw doesn't catch it mid-fade. (React Native's `<Image>` inside a detached rasterized view on Android may need `rasterize={false}` to load.)
+**Fix:** `onLoad={() => markerRef.current?.redraw()}` on the image (for example `<Image>` on iOS or an SVG `<Image>`). When an Android image uses fade-in, also set `fadeDuration={0}` so the redraw doesn't catch it mid-fade. On Android, React Native's `<Image>` with a remote source doesn't load inside a rasterized view, and `redraw()` draws it empty: mount that marker with `rasterize={false}`.
 
 ## Marker snaps back after dragging
 

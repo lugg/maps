@@ -195,9 +195,9 @@ Static-mode behavior notes:
 | `anchor` | `Point` | `{x: 0.5, y: 1}` | 🍎🅶🤖🌐 | Fraction of the custom view placed at the coordinate. `{0.5, 1}` bottom-center (pin), `{0.5, 0.5}` center |
 | `zIndex` | `number` | — | 🍎🅶🤖🌐 | Higher renders on top. Animatable |
 | `rotate` | `number` | `0` | 🍎🅶🤖🌐 | Degrees clockwise from north. Animatable |
-| `scale` | `number` | `1` | 🍎🅶🤖🌐 | Scale factor. Animatable. Resizes the bitmap; drawn again 150 ms after it settles above the rendered size |
+| `scale` | `number` | `1` | 🍎🅶🤖🌐 | Scale factor. Animatable. Resizes the bitmap; drawn again 150 ms after it settles above the rendered size (after any change on Apple Maps) |
 | `opacity` | `number` | `1` | 🍎🅶🤖🌐 | Marker opacity, 0–1. Animatable. Never redraws the bitmap. Still takes presses at 0 |
-| `rasterize` | `boolean` | `true` | 🍎🅶🤖🌐 | Rasterize the custom view to a bitmap, drawn again on size/children changes and `redraw()`. `false` keeps a live view for content that animates internally. On web, `false` positions the custom view between pixels for markers moved every frame. Markers with `title`, `callout` or `draggable` keep whole pixels |
+| `rasterize` | `boolean` | `true` | 🍎🅶🤖🌐 | Rasterize the custom view to a bitmap, drawn again on size/children changes and `redraw()`. `false` keeps a live view for content that animates internally; set it at mount (Apple Maps and Android keep the bitmap on a later switch). On web, `false` positions the custom view between pixels for markers moved every frame. Markers with `title`, `callout` or `draggable` keep whole pixels |
 | `centerOnPress` | `boolean` | `true` | 🍎🅶🤖🌐 | Center the map on the marker when tapped |
 | `draggable` | `boolean` | `false` | 🍎🅶🤖🌐 | Long-press-and-drag. Update `coordinate` from `onDragEnd` |
 | `path` | `MarkerPath` | — | 🍎🅶🤖🌐 | `{ coordinates, duration \| times, rotations?, startTime?, loop? }`. Native code moves the marker, linear between keyframes, following the wall clock. `duration` = constant speed; `startTime` defaults to when set. Ignores `coordinate`, and `rotate` when the path rotates. Presses report the on-path position. Restarts when a field changes; keep its arrays stable (inline object is fine) |

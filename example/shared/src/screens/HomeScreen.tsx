@@ -99,6 +99,12 @@ const HomeContent = ({
   const [selectedPin, setSelectedPin] = useState<number | null>(null);
   const statusLockRef = useRef(false);
 
+  const handleSelectPin = useCallback(
+    (index: number) =>
+      setSelectedPin((current) => (current === index ? null : index)),
+    []
+  );
+
   const lockStatus = useCallback(() => {
     statusLockRef.current = true;
     setTimeout(() => {
@@ -272,9 +278,7 @@ const HomeContent = ({
           tracking={tracking}
           pins={pins}
           selectedPin={selectedPin}
-          onSelectPin={(index) =>
-            setSelectedPin((current) => (current === index ? null : index))
-          }
+          onSelectPin={handleSelectPin}
           idleFrameRate={idleFrameRate}
           userLocationEnabled={locationPermission}
           compassEnabled={false}

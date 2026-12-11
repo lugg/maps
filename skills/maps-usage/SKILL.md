@@ -117,7 +117,7 @@ mapRef.current?.reload();
 ```
 
 - `anchor` is the fraction of the view placed at the coordinate. Default `{x: 0.5, y: 1}` (bottom-center, pin-style). Use `{x: 0.5, y: 0.5}` for dots and avatars.
-- Custom views are rasterized to a bitmap by default (`rasterize`). Set `rasterize={false}` only when the content itself animates (Lottie, spinners). `coordinate`, `rotate`, `scale`, `opacity`, `zIndex` updates work either way. The bitmap is drawn again only when the view's size or children change, or on `markerRef.current?.redraw()`: call it from an `<Image onLoad>` inside the marker. On web, `rasterize={false}` positions the marker between pixels, for markers moved every frame (ignored with `title`, `callout` or `draggable`).
+- Custom views are rasterized to a bitmap by default (`rasterize`). Set `rasterize={false}` only when the content itself animates (Lottie, spinners). `coordinate`, `rotate`, `scale`, `opacity`, `zIndex` updates work either way. Set it at mount: on Apple Maps and Android, switching to `false` later keeps the bitmap. The bitmap is drawn again when the view's size or children change, 150 ms after `scale` settles above its rendered size (after any `scale`/`anchor` change on Apple Maps), or on `markerRef.current?.redraw()`: call it from an `<Image onLoad>` inside the marker on iOS. On Android, a remote `<Image>` doesn't load in a rasterized view: mount that marker with `rasterize={false}`. On web, `rasterize={false}` positions the marker between pixels, for markers moved every frame (ignored with `title`, `callout` or `draggable`).
 
 ### Callouts
 
