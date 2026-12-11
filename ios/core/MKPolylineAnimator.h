@@ -9,10 +9,11 @@
 @property(nonatomic, assign) BOOL animated;
 @property(nonatomic, strong) PolylineAnimatedOptions *animatedOptions;
 
-- (void)updatePolyline:(MKPolyline *)polyline;
 - (void)pause;
 - (void)resume;
-// MapKit makes a new renderer for every replaced overlay; carry the loop over
+// MapKit makes a new renderer for every replaced overlay, possibly only once
+// it is visible. Freeze the removed one; the new one continues its loop.
+- (void)freeze;
 - (void)continueAnimationFrom:(MKPolylineAnimator *)renderer;
 
 @end

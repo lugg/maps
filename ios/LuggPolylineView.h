@@ -23,8 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) NSInteger zIndex;
 @property(nonatomic, weak, nullable) id<LuggPolylineViewDelegate> delegate;
 @property(nonatomic, strong, nullable) NSObject *polyline;
-// Strong so a replaced overlay's renderer lives until MapKit asks for the new
-// one, which continues its animation
+// Strong so a replaced overlay's frozen renderer lives until MapKit asks for
+// the new one, which continues its animation
 @property(nonatomic, strong, nullable) NSObject *renderer;
 @property(nonatomic, strong, nullable) NSArray *cachedSpans;
 

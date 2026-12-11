@@ -1500,21 +1500,10 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   polylineView.polyline = newPolyline;
   [_overlayToPolylineMap setObject:polylineView forKey:newPolyline];
 
-  if (renderer && oldPolyline) {
-    [_overlayToPolylineMap removeObjectForKey:oldPolyline];
-    [_mapView removeOverlay:oldPolyline];
-    [self insertOverlay:newPolyline withZIndex:polylineView.zIndex];
-    [renderer updatePolyline:newPolyline];
-    renderer.lineWidth = polylineView.strokeWidth;
-    renderer.strokeColor = polylineView.strokeColors.firstObject;
-    renderer.strokeColors =
-        polylineView.strokeColors.count > 1 ? polylineView.strokeColors : nil;
-    renderer.animatedOptions = polylineView.animatedOptions;
-    renderer.animated = polylineView.animated && !_staticMode;
-    return;
-  }
-
   if (oldPolyline) {
+    // The new overlay gets its renderer from rendererForOverlay:, which
+    // continues this one's loop
+    [renderer freeze];
     [_overlayToPolylineMap removeObjectForKey:oldPolyline];
     [_mapView removeOverlay:oldPolyline];
   }
