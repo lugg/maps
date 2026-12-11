@@ -41,6 +41,9 @@ static inline double LuggWallClockMilliseconds(void) {
 @optional
 - (void)markerViewDidLayout:(LuggMarkerView *)markerView;
 - (void)markerViewDidUpdate:(LuggMarkerView *)markerView;
+// The icon view must be rendered again: `redraw` was called, or the debounce
+// from `setNeedsIconRefresh` ended. The cached render is already dropped.
+- (void)markerViewNeedsRedraw:(LuggMarkerView *)markerView;
 - (void)showCalloutForMarkerView:(LuggMarkerView *)markerView;
 - (void)hideCalloutForMarkerView:(LuggMarkerView *)markerView;
 @end
@@ -55,6 +58,7 @@ static inline double LuggWallClockMilliseconds(void) {
 @property(nonatomic, readonly) NSInteger zIndex;
 @property(nonatomic, readonly) CLLocationDegrees rotate;
 @property(nonatomic, readonly) CGFloat scale;
+@property(nonatomic, readonly) CGFloat opacity;
 @property(nonatomic, readonly) BOOL rasterize;
 @property(nonatomic, readonly) BOOL centerOnPress;
 @property(nonatomic, readonly) BOOL draggable;
@@ -64,13 +68,22 @@ static inline double LuggWallClockMilliseconds(void) {
 @property(nonatomic, readonly, nullable) LuggMarkerPath *path;
 @property(nonatomic, readonly) BOOL hasCustomView;
 @property(nonatomic, readonly) BOOL didLayout;
+// Whether `scale` is above the cached render's resolution, so a redraw will
+// sharpen it
+@property(nonatomic, readonly) BOOL needsIconRedrawForScale;
 @property(nonatomic, readonly) UIView *iconView;
 @property(nonatomic, readonly, nullable) LuggCalloutView *calloutView;
 @property(nonatomic, weak, nullable) id<LuggMarkerViewDelegate> delegate;
 @property(nonatomic, strong, nullable) NSObject *marker;
 
 - (nullable UIImage *)createIconImage;
+// The icon view at `scale`. Renders the view only when no render is cached;
+// otherwise wraps the cached bitmap at the new size, with no drawing.
 - (nullable UIImage *)createScaledIconImage;
+- (void)invalidateIconImage;
+// Renders the icon view again once scale settles above the cached bitmap's
+// resolution
+- (void)setNeedsIconRefresh;
 - (void)resetIconViewTransform;
 - (void)emitPressEventWithPoint:(CGPoint)point;
 - (void)emitDragStartEventWithPoint:(CGPoint)point;

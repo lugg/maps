@@ -28,6 +28,7 @@ interface ControlSheetProps {
   crewMotion: CrewMotion;
   idleFrameRate: MapIdleFrameRate;
   tracking: boolean;
+  pins: boolean;
   onAddMarker: () => void;
   onRemoveMarker: () => void;
   onClearMarkers: () => void;
@@ -42,6 +43,8 @@ interface ControlSheetProps {
   onToggleMotion: () => void;
   onCycleIdleFrameRate: () => void;
   onToggleTracking: () => void;
+  onTogglePins: () => void;
+  onSelectPin: () => void;
   onDidPresent?: (event: DetentChangeEvent) => void;
   onDetentChange?: (event: DetentChangeEvent) => void;
 }
@@ -64,6 +67,7 @@ export const ControlSheet = forwardRef<ControlSheetRef, ControlSheetProps>(
       crewMotion,
       idleFrameRate,
       tracking,
+      pins,
       onAddMarker,
       onRemoveMarker,
       onClearMarkers,
@@ -78,6 +82,8 @@ export const ControlSheet = forwardRef<ControlSheetRef, ControlSheetProps>(
       onToggleMotion,
       onCycleIdleFrameRate,
       onToggleTracking,
+      onTogglePins,
+      onSelectPin,
       onDidPresent,
       onDetentChange,
     },
@@ -189,6 +195,17 @@ export const ControlSheet = forwardRef<ControlSheetRef, ControlSheetProps>(
             style={styles.sheetButton}
             title={tracking ? 'Tracking: On' : 'Tracking: Off'}
             onPress={onToggleTracking}
+          />
+          <Button
+            style={styles.sheetButton}
+            title={pins ? 'Pins: On' : 'Pins: Off'}
+            onPress={onTogglePins}
+          />
+          <Button
+            style={styles.sheetButton}
+            title="Select Pin"
+            onPress={onSelectPin}
+            disabled={!pins}
           />
         </View>
       </ReanimatedTrueSheet>

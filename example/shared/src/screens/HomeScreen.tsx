@@ -48,6 +48,7 @@ interface HomeProps {
 }
 
 const FLEET_SIZES = [0, 10, 50];
+const PIN_SELECTIONS = [null, 5, 10, 2];
 const IDLE_FRAME_RATES: MapIdleFrameRate[] = [
   'maximum',
   'conservative',
@@ -94,7 +95,15 @@ const HomeContent = ({
   const [idleFrameRate, setIdleFrameRate] =
     useState<MapIdleFrameRate>('maximum');
   const [tracking, setTracking] = useState(false);
+  const [pins, setPins] = useState(false);
+  const [selectedPin, setSelectedPin] = useState<number | null>(null);
   const statusLockRef = useRef(false);
+
+  const handleSelectPin = useCallback(
+    (index: number) =>
+      setSelectedPin((current) => (current === index ? null : index)),
+    []
+  );
 
   const lockStatus = useCallback(() => {
     statusLockRef.current = true;
@@ -267,6 +276,9 @@ const HomeContent = ({
           crewMotion={crewMotion}
           fleetSize={fleetSize}
           tracking={tracking}
+          pins={pins}
+          selectedPin={selectedPin}
+          onSelectPin={handleSelectPin}
           idleFrameRate={idleFrameRate}
           userLocationEnabled={locationPermission}
           compassEnabled={false}
@@ -298,6 +310,7 @@ const HomeContent = ({
         crewMotion={crewMotion}
         idleFrameRate={idleFrameRate}
         tracking={tracking}
+        pins={pins}
         onAddMarker={() => addMarker()}
         onRemoveMarker={removeRandom}
         onClearMarkers={clear}
@@ -322,6 +335,18 @@ const HomeContent = ({
           )
         }
         onToggleTracking={() => setTracking((t) => !t)}
+        onTogglePins={() => {
+          setPins((p) => !p);
+          setSelectedPin(null);
+        }}
+        onSelectPin={() =>
+          setSelectedPin(
+            (current) =>
+              PIN_SELECTIONS[
+                (PIN_SELECTIONS.indexOf(current) + 1) % PIN_SELECTIONS.length
+              ] ?? null
+          )
+        }
         onDidPresent={handleSheetEvent}
         onDetentChange={handleSheetEvent}
       />

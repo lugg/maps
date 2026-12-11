@@ -117,8 +117,7 @@ mapRef.current?.reload();
 ```
 
 - `anchor` is the fraction of the view placed at the coordinate. Default `{x: 0.5, y: 1}` (bottom-center, pin-style). Use `{x: 0.5, y: 0.5}` for dots and avatars.
-- Custom views are rasterized to a bitmap by default (`rasterize`). Set `rasterize={false}` only when the content itself animates (Lottie, spinners). `coordinate`, `rotate`, `scale`, `zIndex` updates work either way. On web, `rasterize={false}` positions the marker between pixels, for markers moved every frame (ignored with `title`, `callout` or `draggable`).
-- Remote images inside markers appear when loaded — no extra handling.
+- Custom views are rasterized to a bitmap by default (`rasterize`). Set `rasterize={false}` only when the content itself animates (Lottie, spinners). `coordinate`, `rotate`, `scale`, `opacity`, `zIndex` updates work either way. Set it at mount: on Apple Maps and Android, switching to `false` later keeps the bitmap. The bitmap is drawn again when the view's size or children change, 150 ms after `scale` settles above its rendered size (after any `scale`/`anchor` change on Apple Maps), or on `markerRef.current?.redraw()`: call it from an `<Image onLoad>` inside the marker on iOS. On Android, a remote `<Image>` doesn't load in a rasterized view: mount that marker with `rasterize={false}`. On web, `rasterize={false}` positions the marker between pixels, for markers moved every frame (ignored with `title`, `callout` or `draggable`).
 
 ### Callouts
 
@@ -241,6 +240,7 @@ const animatedProps = useAnimatedProps(() => ({
   coordinate: { latitude: lat.value, longitude: lng.value },
   rotate: bearing.value,
   scale: scale.value,
+  opacity: opacity.value,
 }));
 
 <AnimatedMarker coordinate={start} anchor={{ x: 0.5, y: 0.5 }} animatedProps={animatedProps}>
@@ -278,16 +278,17 @@ Linear between keyframes, so add keyframes through corners. `times` instead of `
 5. **Camera payload is `{ coordinate, zoom, gesture }`.** `gesture` is `true` for user-driven moves. Prefer `onCameraIdle` for state; `onCameraMove` fires every frame.
 6. **`moveCamera` without `zoom` keeps the current zoom.** `fitCoordinates` resets heading to north and falls back to `moveCamera` for one coordinate.
 7. **Interactive callouts need `calloutOptions={{ bubbled: false }}`.** Bubbled custom callouts are bitmaps on Google Maps.
-8. **Don't set `rasterize={false}` by default.** Only for markers whose *content* animates, and on web for markers moved every frame. Native coordinate/rotate/scale changes don't need it.
-9. **Animate markers with `animatedProps`, not `setState` per frame.** This works on web too.
-10. **`userLocationEnabled` doesn't ask for permission.** Request first, then enable.
-11. **No `onPress` on `Polyline`; `TileOverlay.onPress` is not supported natively.** Put a transparent `Polygon` or markers on top if you need taps on a line.
-12. **Overlapping markers: derive `zIndex` from latitude** (`Math.round((90 - lat) * 10000)`) so southern markers draw on top, like real pins.
-13. **GeoJSON is `[lng, lat]`.** Render callbacks must return keyed elements.
-14. **Static lists: `pointerEvents="none"` + `Pressable` wrapper, `staticKey` = row id, bounded `windowSize`.**
-15. **Bottom sheets: inset the viewport (`edgeInsets` / `setEdgeInsets`), don't shrink the map.**
-16. **`mapId` defaults to `DEMO_MAP_ID` on Google.** Supply your own cloud Map ID for production styling. Ignored by Android lite-mode static maps. On Apple it's a map configuration name.
-17. **Apple-only props:** `poiEnabled`, `poiFilter`, `'muted-standard'`. `'terrain'` falls back to standard on Apple. **Android-only:** `userLocationButtonEnabled`. **Google-only:** `GroundOverlay.bearing`, `indoorEnabled`. **Web-only:** `poiClickEnabled`.
+8. **Don't set `rasterize={false}` by default.** Only for markers whose *content* animates, and on web for markers moved every frame. Native coordinate/rotate/scale/opacity changes don't need it.
+9. **Fade and grow a marker with its `opacity` and `scale` props, not styles on its children.** A style animated inside a rasterized view doesn't show, and redrawing it every frame blocks the main thread (shadows blur on the CPU).
+10. **Animate markers with `animatedProps`, not `setState` per frame.** This works on web too.
+11. **`userLocationEnabled` doesn't ask for permission.** Request first, then enable.
+12. **No `onPress` on `Polyline`; `TileOverlay.onPress` is not supported natively.** Put a transparent `Polygon` or markers on top if you need taps on a line.
+13. **Overlapping markers: derive `zIndex` from latitude** (`Math.round((90 - lat) * 10000)`) so southern markers draw on top, like real pins.
+14. **GeoJSON is `[lng, lat]`.** Render callbacks must return keyed elements.
+15. **Static lists: `pointerEvents="none"` + `Pressable` wrapper, `staticKey` = row id, bounded `windowSize`.**
+16. **Bottom sheets: inset the viewport (`edgeInsets` / `setEdgeInsets`), don't shrink the map.**
+17. **`mapId` defaults to `DEMO_MAP_ID` on Google.** Supply your own cloud Map ID for production styling. Ignored by Android lite-mode static maps. On Apple it's a map configuration name.
+18. **Apple-only props:** `poiEnabled`, `poiFilter`, `'muted-standard'`. `'terrain'` falls back to standard on Apple. **Android-only:** `userLocationButtonEnabled`. **Google-only:** `GroundOverlay.bearing`, `indoorEnabled`. **Web-only:** `poiClickEnabled`.
 
 ## Platform Differences at a Glance
 
@@ -337,7 +338,7 @@ Full list and types in the [API reference](./references/api.md#events).
 
 **`MapViewRef`:** `moveCamera(coordinate, { zoom?, duration? })`, `fitCoordinates(coordinates, { padding?, duration? })`, `setEdgeInsets(insets, { duration? })`, `reload()`
 
-**`MarkerRef`:** `showCallout()`, `hideCallout()`
+**`MarkerRef`:** `showCallout()`, `hideCallout()`, `redraw()`
 
 ## Deep-Dive References
 

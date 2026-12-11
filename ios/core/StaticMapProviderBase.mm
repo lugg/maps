@@ -662,12 +662,14 @@ static NSInteger shapeZIndex(UIView *shape) {
     // lands exactly on the projected coordinate
     iconView.center = point;
     iconView.layer.zPosition = markerView.zIndex;
+    iconView.alpha = markerView.opacity;
     iconView.hidden = !_overlaysRevealed;
   } else {
     UIView *pin = [_defaultMarkerOverlays objectForKey:markerView];
     pin.layer.anchorPoint = CGPointMake(0.5, 1.0);
     pin.center = point;
     pin.layer.zPosition = markerView.zIndex;
+    pin.alpha = markerView.opacity;
     pin.hidden = !_overlaysRevealed;
   }
 }

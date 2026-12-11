@@ -74,10 +74,11 @@ type ComponentType = HostComponent<NativeProps>;
 interface NativeCommands {
   showCallout: (viewRef: React.ElementRef<ComponentType>) => void;
   hideCallout: (viewRef: React.ElementRef<ComponentType>) => void;
+  redraw: (viewRef: React.ElementRef<ComponentType>) => void;
 }
 
 export const Commands = codegenNativeCommands<NativeCommands>({
-  supportedCommands: ['showCallout', 'hideCallout'],
+  supportedCommands: ['showCallout', 'hideCallout', 'redraw'],
 });
 
 export default codegenNativeComponent<NativeProps>(

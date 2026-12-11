@@ -61,6 +61,9 @@ function injectUnbubbledStyle() {
 
 const toWebAnchor = (value: number) => `-${value * 100}%`;
 
+const toOpacity = (opacity?: number) =>
+  opacity === undefined || opacity === 1 ? '' : String(opacity);
+
 const toTransform = (rotate?: number, scale?: number) => {
   const transforms: string[] = [];
   if (rotate) transforms.push(`rotate(${rotate}deg)`);
@@ -123,7 +126,7 @@ function usePathAnimation(
  * applies them through `setNativeProps`, so they update without a React render.
  */
 type AnimatableProps = Partial<
-  Pick<MarkerProps, 'coordinate' | 'rotate' | 'scale' | 'zIndex'>
+  Pick<MarkerProps, 'coordinate' | 'rotate' | 'scale' | 'opacity' | 'zIndex'>
 >;
 
 interface WebMarkerRef extends MarkerRef {
@@ -140,6 +143,7 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
       zIndex,
       rotate,
       scale,
+      opacity,
       centerOnPress = true,
       draggable,
       path,
@@ -164,6 +168,7 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
       coordinate,
       rotate,
       scale,
+      opacity,
       zIndex,
     });
     const [infoWindowOpen, setInfoWindowOpen] = useState(false);
@@ -175,6 +180,7 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
       if (props.coordinate) current.coordinate = props.coordinate;
       if (props.rotate !== undefined) current.rotate = props.rotate;
       if (props.scale !== undefined) current.scale = props.scale;
+      if (props.opacity !== undefined) current.opacity = props.opacity;
       if (props.zIndex !== undefined) current.zIndex = props.zIndex;
 
       const marker = markerElementRef.current;
@@ -193,6 +199,10 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
         if (content instanceof HTMLElement) {
           content.style.transform = toTransform(current.rotate, current.scale);
         }
+      }
+      if (props.opacity !== undefined) {
+        // The marker element, so the default pin fades too.
+        marker.style.opacity = toOpacity(current.opacity);
       }
     }, []);
 
@@ -236,12 +246,17 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
     useEffect(() => {
       latest.current.scale = scale;
     }, [scale]);
+    useLayoutEffect(() => {
+      latest.current.opacity = opacity;
+      const marker = markerElementRef.current;
+      if (marker) marker.style.opacity = toOpacity(opacity);
+    }, [opacity]);
     useEffect(() => {
       latest.current.zIndex = zIndex;
     }, [zIndex]);
 
     // vis.gl recreates the marker from props, so restore the latest values.
-    useEffect(() => {
+    useLayoutEffect(() => {
       markerElementRef.current = markerElement;
       if (markerElement) applyNativeProps(latest.current);
     }, [markerElement, applyNativeProps]);
@@ -271,6 +286,8 @@ const DefaultMarker = forwardRef<MarkerRef, InnerMarkerProps>(
         hideCallout() {
           setInfoWindowOpen(false);
         },
+        // Web markers are live elements.
+        redraw() {},
         setNativeProps,
       }),
       [hasCallout, closeCallouts, closeCallout, setNativeProps]
@@ -429,6 +446,7 @@ const LiveMarker = forwardRef<MarkerRef, InnerMarkerProps>(
       zIndex,
       rotate,
       scale,
+      opacity,
       centerOnPress = true,
       path,
       onPress,
@@ -537,6 +555,9 @@ const LiveMarker = forwardRef<MarkerRef, InnerMarkerProps>(
     useLayoutEffect(() => {
       element.style.zIndex = zIndex === undefined ? '' : String(zIndex);
     }, [element, zIndex]);
+    useLayoutEffect(() => {
+      element.style.opacity = toOpacity(opacity);
+    }, [element, opacity]);
 
     useImperativeHandle(
       ref,
@@ -544,6 +565,7 @@ const LiveMarker = forwardRef<MarkerRef, InnerMarkerProps>(
         // Live markers have no callouts.
         showCallout() {},
         hideCallout() {},
+        redraw() {},
         setNativeProps(props) {
           const current = latest.current;
           const following = pathRef.current;
@@ -557,6 +579,9 @@ const LiveMarker = forwardRef<MarkerRef, InnerMarkerProps>(
           if (props.scale !== undefined) current.scale = props.scale;
           if (props.zIndex !== undefined) {
             element.style.zIndex = String(props.zIndex);
+          }
+          if (props.opacity !== undefined) {
+            element.style.opacity = toOpacity(props.opacity);
           }
           if (
             props.coordinate ||

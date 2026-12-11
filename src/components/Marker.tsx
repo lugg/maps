@@ -67,16 +67,26 @@ export class Marker
     Commands.hideCallout(ref);
   }
 
-  private getStyle(zIndex: number | undefined) {
-    if (zIndex == null) return styles.marker;
-    if (zIndex !== this._cachedZIndex) {
+  redraw() {
+    const ref = this.nativeRef.current;
+    if (!ref) return;
+    Commands.redraw(ref);
+  }
+
+  // `opacity` is the view's style opacity, which native applies to the map
+  // marker. Reanimated sets the same native prop.
+  private getStyle(zIndex: number | undefined, opacity: number) {
+    if (zIndex == null && opacity === 1) return styles.marker;
+    if (zIndex !== this._cachedZIndex || opacity !== this._cachedOpacity) {
       this._cachedZIndex = zIndex;
-      this._cachedStyle = [{ zIndex }, styles.marker];
+      this._cachedOpacity = opacity;
+      this._cachedStyle = [{ zIndex, opacity }, styles.marker];
     }
     return this._cachedStyle!;
   }
 
   private _cachedZIndex: number | undefined;
+  private _cachedOpacity = 1;
   private _cachedStyle: any;
 
   render() {
@@ -89,6 +99,7 @@ export class Marker
       zIndex,
       rotate = 0,
       scale = 1,
+      opacity = 1,
       rasterize = true,
       centerOnPress = true,
       draggable = false,
@@ -114,7 +125,7 @@ export class Marker
     return (
       <LuggMarkerViewNativeComponent
         ref={this.nativeRef}
-        style={this.getStyle(zIndex)}
+        style={this.getStyle(zIndex, opacity)}
         name={name}
         coordinate={coordinate}
         title={title}

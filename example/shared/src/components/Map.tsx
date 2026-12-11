@@ -36,6 +36,7 @@ import Animated, {
 
 import { CrewMarker, type CrewMotion } from './CrewMarker';
 import { TrackedMarker } from './TrackedMarker';
+import { StorePins } from './StorePins';
 import { MarkerIcon } from './MarkerIcon';
 import { MarkerText } from './MarkerText';
 import { MarkerImage } from './MarkerImage';
@@ -61,6 +62,11 @@ interface MapProps extends MapViewProps {
   fleetSize?: number;
   /** Show a marker that follows simulated GPS fixes */
   tracking?: boolean;
+  /** Show store pins that animate in, grow and fade */
+  pins?: boolean;
+  /** The selected store pin; the other pins fade */
+  selectedPin?: number | null;
+  onSelectPin?: (index: number) => void;
   onPolygonPress?: () => void;
   onCirclePress?: () => void;
   onGroundOverlayPress?: () => void;
@@ -272,6 +278,9 @@ export const Map = memo(
         crewMotion = 'path',
         fleetSize = 0,
         tracking = false,
+        pins = false,
+        selectedPin = null,
+        onSelectPin,
         onCameraIdle,
         onCameraMove,
         onPress,
@@ -401,6 +410,13 @@ export const Map = memo(
               />
             ))}
             {tracking && <TrackedMarker route={smoothedRoute} />}
+            {pins && (
+              <StorePins
+                center={CIRCLE_CENTER}
+                selectedIndex={selectedPin}
+                onSelect={onSelectPin}
+              />
+            )}
             <Polygon
               coordinates={CIRCLE_COORDS}
               holes={CIRCLE_HOLES}

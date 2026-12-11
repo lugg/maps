@@ -1,6 +1,7 @@
 package com.luggmaps
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
@@ -23,6 +24,13 @@ interface LuggMarkerViewDelegate {
 
 class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   private var scaleUpdateRunnable: Runnable? = null
+  private var iconRefreshRunnable: Runnable? = null
+  private val redrawRunnable = Runnable { applyIconToMarker() }
+
+  // The content view drawn at no less than full size, kept until it changes
+  private var contentBitmap: Bitmap? = null
+  private var contentBitmapWidth = 0
+  private var contentBitmapHeight = 0
 
   var name: String? = null
     private set
@@ -55,6 +63,9 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     private set
 
   var scaleChanged: Boolean = false
+    private set
+
+  var opacity: Float = 1f
     private set
 
   var rasterize: Boolean = true
@@ -126,18 +137,71 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     return Pair(maxWidth, maxHeight)
   }
 
+  // Drawing runs the views' shadows on the CPU, so a drawing is kept until the
+  // view changes, and scale changes resize it. It's drawn at no less than full
+  // size, so shrinking stays sharp; growing past it stretches until
+  // refreshIconLater draws again.
   private fun createContentBitmap(): BitmapDescriptor? {
     val (width, height) = measureContentBounds()
     if (width <= 0 || height <= 0) return null
 
     val scaledWidth = (width * scale).toInt()
     val scaledHeight = (height * scale).toInt()
+    if (scaledWidth <= 0 || scaledHeight <= 0) return null
 
-    val bitmap = createBitmap(scaledWidth, scaledHeight)
-    val canvas = Canvas(bitmap)
-    canvas.scale(scale, scale)
-    contentView.draw(canvas)
+    var cached = contentBitmap
+    if (cached == null || contentBitmapWidth != width || contentBitmapHeight != height) {
+      val drawScale = maxOf(scale, 1f)
+      cached = createBitmap((width * drawScale).toInt(), (height * drawScale).toInt())
+      val canvas = Canvas(cached)
+      canvas.scale(drawScale, drawScale)
+      contentView.draw(canvas)
+      contentBitmap = cached
+      contentBitmapWidth = width
+      contentBitmapHeight = height
+    }
+
+    val bitmap = if (cached.width == scaledWidth && cached.height == scaledHeight) {
+      cached
+    } else {
+      Bitmap.createScaledBitmap(cached, scaledWidth, scaledHeight, true)
+    }
     return BitmapDescriptorFactory.fromBitmap(bitmap)
+  }
+
+  private fun needsIconRedrawForScale(): Boolean {
+    val cached = contentBitmap ?: return false
+    val (width, height) = measureContentBounds()
+    if (width <= 0 || height <= 0) return false
+    val scaledWidth = (width * scale).toInt()
+    val scaledHeight = (height * scale).toInt()
+    return scaledWidth > cached.width || scaledHeight > cached.height
+  }
+
+  private fun invalidateIcon() {
+    removeCallbacks(redrawRunnable)
+    iconRefreshRunnable?.let { removeCallbacks(it) }
+    iconRefreshRunnable = null
+    contentBitmap = null
+  }
+
+  // Draws the content view again once scale settles above the cached bitmap's
+  // resolution
+  private fun refreshIconLater() {
+    iconRefreshRunnable?.let { removeCallbacks(it) }
+    val runnable = Runnable {
+      iconRefreshRunnable = null
+      if (!rasterize || !needsIconRedrawForScale()) return@Runnable
+      invalidateIcon()
+      applyIconToMarker()
+    }
+    iconRefreshRunnable = runnable
+    postDelayed(runnable, ICON_REFRESH_DELAY_MS)
+  }
+
+  fun redraw() {
+    invalidateIcon()
+    if (rasterize && marker != null) post(redrawRunnable)
   }
 
   fun layoutContentView() {
@@ -159,18 +223,21 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
 
   fun applyIconToMarker() {
     val m = marker ?: return
-    if (!hasCustomView) return
-    createContentBitmap()?.let { m.setIcon(it) }
+    val icon = if (hasCustomView) createContentBitmap() else null
+    val visible = icon != null || !hasCustomView
+    if (visible) m.setIcon(icon)
+    if (m.isVisible != visible) m.isVisible = visible
   }
 
   fun applyScaleToMarker() {
-    val m = marker ?: return
-    if (!hasCustomView) return
+    if (marker == null || !hasCustomView) return
 
     scaleUpdateRunnable?.let { removeCallbacks(it) }
     scaleUpdateRunnable = Runnable {
+      if (marker == null) return@Runnable
       if (rasterize) {
-        createContentBitmap()?.let { m.setIcon(it) }
+        applyIconToMarker()
+        if (needsIconRedrawForScale()) refreshIconLater()
       } else {
         layoutContentView()
         onUpdate?.invoke()
@@ -181,6 +248,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
 
   fun updateIcon(onAddMarker: () -> Unit) {
     if (!hasCustomView) return
+    invalidateIcon()
     post {
       if (marker == null) {
         onAddMarker()
@@ -202,6 +270,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = child
     } else {
       contentView.addView(child, index)
+      redraw()
     }
     didLayout = false
   }
@@ -211,6 +280,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = null
     } else {
       contentView.removeView(child)
+      redraw()
     }
     didLayout = false
   }
@@ -221,20 +291,15 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = null
     } else {
       contentView.removeViewAt(index)
+      redraw()
     }
     didLayout = false
   }
 
   override fun removeViews(start: Int, count: Int) {
     for (i in (start until start + count).reversed()) {
-      val child = getChildAt(i)
-      if (child is LuggCalloutView) {
-        calloutView = null
-      } else if (i < contentView.childCount) {
-        contentView.removeViewAt(i)
-      }
+      removeViewAt(i)
     }
-    didLayout = false
   }
 
   override fun getChildCount(): Int = contentView.childCount + if (calloutView != null) 1 else 0
@@ -304,7 +369,12 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     scaleChanged = false
   }
 
+  fun setOpacity(opacity: Float) {
+    this.opacity = if (opacity.isNaN()) 1f else maxOf(0f, minOf(opacity, 1f))
+  }
+
   fun setRasterize(rasterize: Boolean) {
+    if (this.rasterize != rasterize) invalidateIcon()
     this.rasterize = rasterize
   }
 
@@ -410,10 +480,16 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   fun onDropViewInstance() {
     scaleUpdateRunnable?.let { removeCallbacks(it) }
     scaleUpdateRunnable = null
+    invalidateIcon()
     onUpdate = null
     didLayout = false
     calloutView = null
     delegate = null
     contentView.removeAllViews()
+  }
+
+  companion object {
+    // Same settle delay as the iOS providers
+    private const val ICON_REFRESH_DELAY_MS = 150L
   }
 }
