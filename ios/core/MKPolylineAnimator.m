@@ -31,6 +31,7 @@
   CADisplayLink *_displayLink;
   MKDisplayLinkProxy *_displayLinkProxy;
   CFTimeInterval _lastTickTimestamp;
+  BOOL _paused;
   CGFloat _animationProgress;
   CGFloat _delayRemaining;
   NSArray<NSNumber *> *_cumulativeDistances;
@@ -54,7 +55,11 @@
 }
 
 - (void)setAnimatedOptions:(PolylineAnimatedOptions *)animatedOptions {
-  _animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  if ([_animatedOptions isEqual:animatedOptions]) {
+    return;
+  }
+  _animatedOptions = animatedOptions;
   if (_animated && _displayLink) {
     [self stopAnimation];
     [self startAnimation];
@@ -94,6 +99,7 @@
   _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(kPolylineAnimationFrameRate,
                                                               kPolylineAnimationFrameRate,
                                                               kPolylineAnimationFrameRate);
+  _displayLink.paused = _paused;
   _lastTickTimestamp = 0;
   [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
@@ -121,13 +127,32 @@
 }
 
 - (void)pause {
+  _paused = YES;
   _displayLink.paused = YES;
   _lastTickTimestamp = 0;
 }
 
 - (void)resume {
+  _paused = NO;
   _displayLink.paused = NO;
   _lastTickTimestamp = 0;
+}
+
+- (void)freeze {
+  [self stopAnimation];
+}
+
+- (void)continueAnimationFrom:(MKPolylineAnimator *)renderer {
+  // Changed options restart the loop, but a paused map keeps every renderer
+  // paused, animated or not
+  if (_displayLink && renderer->_animated && [_animatedOptions isEqual:renderer->_animatedOptions]) {
+    _animationProgress = renderer->_animationProgress;
+    _delayRemaining = renderer->_delayRemaining;
+    _lastTickTimestamp = renderer->_lastTickTimestamp;
+  }
+  if (renderer->_paused) {
+    [self pause];
+  }
 }
 
 - (NSUInteger)indexForDistance:(CGFloat)distance
@@ -192,16 +217,6 @@
   MKMapRect bounds = _polyline.boundingMapRect;
   bounds = MKMapRectInset(bounds, -bounds.size.width * 0.1, -bounds.size.height * 0.1);
   [self setNeedsDisplayInMapRect:bounds];
-}
-
-- (void)updatePolyline:(MKPolyline *)polyline {
-  _polyline = polyline;
-  [self invalidatePath];
-  [self createPath];
-  if (_animated) {
-    [self computeCumulativeDistances];
-  }
-  [self setNeedsDisplay];
 }
 
 - (void)createPath {
@@ -298,7 +313,7 @@
   CGContextSetLineJoin(context, self.lineJoin);
 
   // drawMapRect: runs on MapKit's background render queues while
-  // updatePolyline: swaps these ivars on the main thread; snapshot them so
+  // startAnimation swaps these ivars on the main thread; snapshot them so
   // one frame draws from a consistent pair
   MKPolyline *polyline = _polyline;
   NSArray<NSNumber *> *distances = _cumulativeDistances;

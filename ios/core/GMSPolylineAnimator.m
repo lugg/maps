@@ -67,7 +67,11 @@ static const NSUInteger kMaxGradientSpans = 512;
 }
 
 - (void)setAnimatedOptions:(PolylineAnimatedOptions *)animatedOptions {
-  _animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  if ([_animatedOptions isEqual:animatedOptions]) {
+    return;
+  }
+  _animatedOptions = animatedOptions;
   if (_animated && _displayLink) {
     [self stopAnimation];
     [self startAnimation];
