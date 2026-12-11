@@ -101,6 +101,8 @@ The home screen is a full-screen map with a control sheet. iOS starts on Apple M
 | Tracking: On                   | `transitionDuration` live tracking (a GPS fix every 3 s)                                                                                     |
 | Tap a marker                   | `onPress`, and navigation to the Detail screen                                                                                               |
 
+The sheet opens at the `peek` detent, which shows only Add / Remove / Clear Markers and Move Camera. Swipe it up to the `auto` detent to reach the other controls.
+
 Take tap targets from argent's element tree. The sheet buttons are `ViewGroup "<title>"` on Android and `AXGroup "<title>"` on iOS.
 
 ### Fixed scenarios from launch arguments (iOS)
