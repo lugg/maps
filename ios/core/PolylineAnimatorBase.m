@@ -11,6 +11,18 @@
   return options;
 }
 
+- (BOOL)isEqual:(id)object {
+  if (self == object) return YES;
+  if (![object isKindOfClass:[PolylineAnimatedOptions class]]) return NO;
+  PolylineAnimatedOptions *other = object;
+  return _duration == other.duration && _trailLength == other.trailLength && _delay == other.delay &&
+         [_easing isEqualToString:other.easing];
+}
+
+- (NSUInteger)hash {
+  return _easing.hash ^ (NSUInteger)_duration ^ (NSUInteger)_delay ^ (NSUInteger)(_trailLength * 1000);
+}
+
 @end
 
 @implementation PolylineAnimatorBase

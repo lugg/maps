@@ -54,7 +54,11 @@
 }
 
 - (void)setAnimatedOptions:(PolylineAnimatedOptions *)animatedOptions {
-  _animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  animatedOptions = animatedOptions ?: [PolylineAnimatedOptions defaultOptions];
+  if ([_animatedOptions isEqual:animatedOptions]) {
+    return;
+  }
+  _animatedOptions = animatedOptions;
   if (_animated && _displayLink) {
     [self stopAnimation];
     [self startAnimation];
@@ -128,6 +132,17 @@
 - (void)resume {
   _displayLink.paused = NO;
   _lastTickTimestamp = 0;
+}
+
+- (void)continueAnimationFrom:(MKPolylineAnimator *)renderer {
+  if (!_displayLink || !renderer->_displayLink || ![_animatedOptions isEqual:renderer->_animatedOptions]) {
+    return;
+  }
+  _animationProgress = renderer->_animationProgress;
+  _delayRemaining = renderer->_delayRemaining;
+  if (renderer->_displayLink.paused) {
+    [self pause];
+  }
 }
 
 - (NSUInteger)indexForDistance:(CGFloat)distance

@@ -890,6 +890,8 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
 
     if (polylineView) {
       NSArray<UIColor *> *colors = polylineView.strokeColors;
+      MKPolylineAnimator *previous =
+          (MKPolylineAnimator *)polylineView.renderer;
 
       MKPolylineAnimator *renderer =
           [[MKPolylineAnimator alloc] initWithPolyline:polyline];
@@ -901,6 +903,9 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
       renderer.animatedOptions = polylineView.animatedOptions;
       // Static maps snapshot an arbitrary frame; render the full polyline
       renderer.animated = polylineView.animated && !_staticMode;
+      if (previous) {
+        [renderer continueAnimationFrom:previous];
+      }
       polylineView.renderer = renderer;
       return renderer;
     }
@@ -1459,6 +1464,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     [_mapView removeOverlay:polyline];
     polylineView.polyline = nil;
   }
+  polylineView.renderer = nil;
 }
 
 - (void)syncPolylineView:(LuggPolylineView *)polylineView {

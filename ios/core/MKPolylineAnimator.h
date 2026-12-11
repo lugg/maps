@@ -12,5 +12,7 @@
 - (void)updatePolyline:(MKPolyline *)polyline;
 - (void)pause;
 - (void)resume;
+// MapKit makes a new renderer for every replaced overlay; carry the loop over
+- (void)continueAnimationFrom:(MKPolylineAnimator *)renderer;
 
 @end
