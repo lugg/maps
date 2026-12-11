@@ -94,6 +94,7 @@ const StorePin = ({
       name={`pin-${index}`}
       coordinate={coordinate}
       anchor={ANCHOR}
+      rasterize={Platform.OS !== 'android'}
       zIndex={selected ? 1 : 0}
       centerOnPress={false}
       onPress={onPress}

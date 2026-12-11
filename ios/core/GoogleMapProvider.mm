@@ -728,7 +728,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 - (void)markerViewNeedsRedraw:(LuggMarkerView *)markerView {
   GMSAdvancedMarker *marker = (GMSAdvancedMarker *)markerView.marker;
   if (marker && markerView.hasCustomView && markerView.rasterize) {
-    marker.icon = [markerView createScaledIconImage];
+    [self applyMarkerStyle:markerView marker:marker];
   }
 }
 
@@ -870,7 +870,6 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
   [self applyMarkerStyle:markerView marker:marker];
 
-  marker.map = _mapView;
   markerView.marker = marker;
   [_markerToViewMap setObject:markerView forKey:marker];
   [self applyPathForMarkerView:markerView marker:marker];
@@ -883,12 +882,18 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   // Apply opacity first so switching from a live icon view resets
   // iconView.alpha to 1 before rasterizing it into a bitmap
   [self applyMarkerOpacity:markerView marker:marker];
+  GMSMapView *map = _mapView;
   if (markerView.hasCustomView) {
     if (markerView.rasterize) {
       if (marker.iconView) {
         marker.iconView = nil;
       }
-      marker.icon = [markerView createScaledIconImage];
+      UIImage *icon = [markerView createScaledIconImage];
+      if (icon) {
+        marker.icon = icon;
+      } else {
+        map = nil;
+      }
     } else {
       UIView *iconView = markerView.iconView;
       if (marker.iconView != iconView) {
@@ -912,6 +917,9 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
     }
   }
   [self applyMarkerRotation:markerView marker:marker];
+  if (marker.map != map) {
+    marker.map = map;
+  }
 }
 
 // The SDK doesn't fade icon views, so a live icon view fades itself

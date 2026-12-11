@@ -25,6 +25,7 @@ interface LuggMarkerViewDelegate {
 class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   private var scaleUpdateRunnable: Runnable? = null
   private var iconRefreshRunnable: Runnable? = null
+  private val redrawRunnable = Runnable { applyIconToMarker() }
 
   // The content view drawn at no less than full size, kept until it changes
   private var contentBitmap: Bitmap? = null
@@ -177,7 +178,8 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     return scaledWidth > cached.width || scaledHeight > cached.height
   }
 
-  fun invalidateIcon() {
+  private fun invalidateIcon() {
+    removeCallbacks(redrawRunnable)
     iconRefreshRunnable?.let { removeCallbacks(it) }
     iconRefreshRunnable = null
     contentBitmap = null
@@ -198,12 +200,8 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   }
 
   fun redraw() {
-    iconRefreshRunnable?.let { removeCallbacks(it) }
-    iconRefreshRunnable = null
-    post {
-      invalidateIcon()
-      if (rasterize) applyIconToMarker()
-    }
+    invalidateIcon()
+    if (rasterize && marker != null) post(redrawRunnable)
   }
 
   fun layoutContentView() {
@@ -225,8 +223,10 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
 
   fun applyIconToMarker() {
     val m = marker ?: return
-    if (!hasCustomView) return
-    createContentBitmap()?.let { m.setIcon(it) }
+    val icon = if (hasCustomView) createContentBitmap() else null
+    val visible = icon != null || !hasCustomView
+    if (visible) m.setIcon(icon)
+    if (m.isVisible != visible) m.isVisible = visible
   }
 
   fun applyScaleToMarker() {
@@ -234,9 +234,9 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
 
     scaleUpdateRunnable?.let { removeCallbacks(it) }
     scaleUpdateRunnable = Runnable {
-      val m = marker ?: return@Runnable
+      if (marker == null) return@Runnable
       if (rasterize) {
-        createContentBitmap()?.let { m.setIcon(it) }
+        applyIconToMarker()
         if (needsIconRedrawForScale()) refreshIconLater()
       } else {
         layoutContentView()
@@ -270,7 +270,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = child
     } else {
       contentView.addView(child, index)
-      invalidateIcon()
+      redraw()
     }
     didLayout = false
   }
@@ -280,7 +280,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = null
     } else {
       contentView.removeView(child)
-      invalidateIcon()
+      redraw()
     }
     didLayout = false
   }
@@ -291,22 +291,15 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
       calloutView = null
     } else {
       contentView.removeViewAt(index)
-      invalidateIcon()
+      redraw()
     }
     didLayout = false
   }
 
   override fun removeViews(start: Int, count: Int) {
     for (i in (start until start + count).reversed()) {
-      val child = getChildAt(i)
-      if (child is LuggCalloutView) {
-        calloutView = null
-      } else if (i < contentView.childCount) {
-        contentView.removeViewAt(i)
-      }
+      removeViewAt(i)
     }
-    invalidateIcon()
-    didLayout = false
   }
 
   override fun getChildCount(): Int = contentView.childCount + if (calloutView != null) 1 else 0
