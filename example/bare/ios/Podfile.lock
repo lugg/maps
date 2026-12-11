@@ -1865,7 +1865,7 @@ PODS:
     - React-perflogger (= 0.88.2)
     - React-utils (= 0.88.2)
     - ReactNativeDependencies
-  - ReactNativeDependencies (0.88.1)
+  - ReactNativeDependencies (0.88.2)
   - RNReanimated (4.7.1):
     - hermes-engine
     - RCTRequired
@@ -2547,7 +2547,7 @@ SPEC CHECKSUMS:
   ReactAppDependencyProvider: 7ce424d45f37d24a33edcf95d25a616d45ad7f5a
   ReactCodegen: 3a270517fbd7d48dde6de23c0db7d61d2e2e516f
   ReactCommon: e82bb452445a5cd69894437db86bfa6730ea1e0a
-  ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
+  ReactNativeDependencies: fdca3950d3fa317e8fc97d7690e9385aacd44720
   RNReanimated: 3018727dbf272754d0f31ef73f619e49ade7baf0
   RNScreens: 18f97792774f5a95f9fccd4f9d39573cac31ccb4
   RNSVG: c35beed3dcf6fd14b50ca1fc0d4214a17ec5334d
