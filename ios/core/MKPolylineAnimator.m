@@ -143,11 +143,9 @@
 }
 
 - (void)continueAnimationFrom:(MKPolylineAnimator *)renderer {
-  if (!_displayLink) {
-    return;
-  }
-  // Changed options restart the loop, but a paused map keeps it paused
-  if (renderer->_animated && [_animatedOptions isEqual:renderer->_animatedOptions]) {
+  // Changed options restart the loop, but a paused map keeps every renderer
+  // paused, animated or not
+  if (_displayLink && renderer->_animated && [_animatedOptions isEqual:renderer->_animatedOptions]) {
     _animationProgress = renderer->_animationProgress;
     _delayRemaining = renderer->_delayRemaining;
     _lastTickTimestamp = renderer->_lastTickTimestamp;
