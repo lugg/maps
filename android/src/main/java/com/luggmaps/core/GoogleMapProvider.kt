@@ -3,8 +3,10 @@ package com.luggmaps.core
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Point
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -119,7 +121,7 @@ class GoogleMapProvider(private val context: Context) :
   private var staticProjectionReady = false
   private var isLiteMode = false
   private var activeNonBubbledMarker: Marker? = null
-  private var tapLocation: LatLng? = null
+  private val tapRecorder = MarkerHitTest.TapRecorder()
 
   // Initial camera settings
   private var initialLatitude: Double = 0.0
@@ -231,6 +233,7 @@ class GoogleMapProvider(private val context: Context) :
     groundOverlayToViewMap.clear()
     markerToViewMap.clear()
     wrapperView?.touchEventHandler = null
+    tapRecorder.discard()
     cameraAnimation = null
     // The wrapper outlives the provider on reload; don't leave the dead map
     // view in it
@@ -298,8 +301,10 @@ class GoogleMapProvider(private val context: Context) :
     map.setInfoWindowAdapter(this)
 
     wrapperView?.touchEventHandler = { event ->
-      if (event.action == android.view.MotionEvent.ACTION_DOWN) {
-        tapLocation = map.projection.fromScreenLocation(android.graphics.Point(event.x.toInt(), event.y.toInt()))
+      when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> tapRecorder.begin(event.x, event.y)
+        MotionEvent.ACTION_UP -> tapRecorder.end(event.eventTime)
+        MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> tapRecorder.discard()
       }
     }
 
@@ -327,6 +332,7 @@ class GoogleMapProvider(private val context: Context) :
   override fun onCameraMoveStarted(reason: Int) {
     isDragging = reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE
     if (isDragging) {
+      tapRecorder.discard()
       polylineAnimators.values.forEach { it.pause() }
     }
   }
@@ -350,46 +356,103 @@ class GoogleMapProvider(private val context: Context) :
   }
 
   override fun onMapClick(latLng: LatLng) {
+    tapRecorder.discard()
     dismissNonBubbledCallout()
     val map = googleMap ?: return
     val point = map.projection.toScreenLocation(latLng)
+    // A tap just outside a marker's pixels still opens it
+    markerAt(point.x.toFloat(), point.y.toFloat(), null)?.let {
+      pressMarker(it, true)
+      return
+    }
     delegate?.mapProviderDidPress(latLng.latitude, latLng.longitude, point.x.toFloat(), point.y.toFloat())
   }
 
+  private fun MarkerHitTest.Tap.location(): LatLng? = googleMap?.projection?.fromScreenLocation(Point(x.toInt(), y.toInt()))
+
   override fun onMapLongClick(latLng: LatLng) {
+    tapRecorder.discard()
     val map = googleMap ?: return
     val point = map.projection.toScreenLocation(latLng)
     delegate?.mapProviderDidLongPress(latLng.latitude, latLng.longitude, point.x.toFloat(), point.y.toFloat())
   }
 
   override fun onPolygonClick(polygon: Polygon) {
+    val tap = tapRecorder.take(SystemClock.uptimeMillis())
     val polygonView = polygonToViewMap[polygon]
     if (polygonView?.tappable == true) {
       polygonView.emitPressEvent()
     } else {
-      onMapClick(tapLocation ?: return)
+      onMapClick(tap?.location() ?: return)
     }
   }
 
   override fun onCircleClick(circle: Circle) {
+    val tap = tapRecorder.take(SystemClock.uptimeMillis())
     val circleView = circleToViewMap[circle]
     if (circleView?.tappable == true) {
       circleView.emitPressEvent()
     } else {
-      onMapClick(tapLocation ?: return)
+      onMapClick(tap?.location() ?: return)
     }
   }
 
   override fun onGroundOverlayClick(groundOverlay: GroundOverlay) {
+    tapRecorder.discard()
     val view = groundOverlayToViewMap[groundOverlay]
     if (view?.tappable == true) {
       view.emitPressEvent()
     }
   }
 
-  override fun onMarkerClick(marker: Marker): Boolean {
+  // The marker a tap at (x, y) on the screen meant, from the pixels markers
+  // draw (see MarkerHitTest). Markers on a path move between frames, and
+  // markers without a custom view draw the SDK's pin, so they aren't checked.
+  private fun markerAt(x: Float, y: Float, preferred: Marker?): Marker? {
+    val map = googleMap ?: return null
+    val wrapper = wrapperView ?: return null
+    val slop = MarkerHitTest.SLOP_DP * context.resources.displayMetrics.density
+    val candidates = ArrayList<MarkerHitTest.Candidate<Marker>>()
+    val now = System.currentTimeMillis().toDouble()
+    for ((marker, view) in markerToViewMap) {
+      if (!marker.isVisible || !view.isDrawn || !view.hasCustomView || view.hasActivePath(now)) continue
+      val anchor = map.projection.toScreenLocation(marker.position)
+      val rotation = MarkerHitTest.drawnRotation(view.rasterize, marker.rotation)
+      val (offsetX, offsetY) = MarkerHitTest.unrotate(x - anchor.x, y - anchor.y, rotation)
+      val distance = view.hitDistance(offsetX, offsetY, slop) ?: continue
+      val wrapperIndex = if (view in liveMarkerViews) wrapper.indexOfChild(view.contentView) else 0
+      candidates.add(MarkerHitTest.Candidate(marker, marker.zIndex, distance, wrapperIndex))
+    }
+    return MarkerHitTest.pick(candidates, preferred)
+  }
+
+  // The SDK picks a marker from a large area around its image, so the tap
+  // point decides. Null when the tap isn't near any marker's pixels.
+  private fun resolveTappedMarker(clicked: Marker, tap: MarkerHitTest.Tap?): Marker? {
+    val view = markerToViewMap[clicked]
+    val hidden = view?.let { !it.isDrawn } ?: (clicked.alpha <= 0f)
+    if (!hidden && (view == null || !view.hasCustomView || view.hasActivePath(System.currentTimeMillis().toDouble()))) return clicked
+    if (tap == null) return if (hidden) null else clicked
+    return markerAt(tap.x, tap.y, clicked)
+  }
+
+  override fun onMarkerClick(clicked: Marker): Boolean {
     dismissNonBubbledCallout()
 
+    val tap = tapRecorder.take(SystemClock.uptimeMillis())
+    val marker = resolveTappedMarker(clicked, tap)
+    if (marker == null) {
+      val location = tap?.location() ?: return true
+      delegate?.mapProviderDidPress(location.latitude, location.longitude, tap.x, tap.y)
+      return true
+    }
+    return pressMarker(marker, marker != clicked)
+  }
+
+  // Returns whether the press is handled; false lets the SDK center on the
+  // marker and show its info window, which it can only do for the marker it
+  // picked.
+  private fun pressMarker(marker: Marker, resolved: Boolean): Boolean {
     markerToViewMap[marker]?.let { view ->
       val point = googleMap?.projection?.toScreenLocation(marker.position)
       view.emitPressEvent(point?.x?.toFloat() ?: 0f, point?.y?.toFloat() ?: 0f)
@@ -408,10 +471,14 @@ class GoogleMapProvider(private val context: Context) :
         return true
       }
     }
-    return false
+    if (!resolved) return false
+    googleMap?.animateCamera(CameraUpdateFactory.newLatLng(marker.position))
+    marker.showInfoWindow()
+    return true
   }
 
   override fun onMarkerDragStart(marker: Marker) {
+    tapRecorder.discard()
     markerToViewMap[marker]?.let { view ->
       view.isDragging = true
       view.setCoordinate(marker.position.latitude, marker.position.longitude)

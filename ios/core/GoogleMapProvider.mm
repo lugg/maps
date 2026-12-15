@@ -1,5 +1,7 @@
 #import "GoogleMapProvider.h"
 
+#import <UIKit/UIGestureRecognizerSubclass.h>
+
 using facebook::react::LuggMapViewIdleFrameRate;
 using facebook::react::LuggMapViewInsetAdjustment;
 using facebook::react::LuggMapViewMapType;
@@ -72,6 +74,72 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   }
 }
 
+// Records where each touch on the map starts and never recognizes, so it
+// doesn't change how the map handles touches. The SDK's marker tap callback
+// doesn't say where the tap was.
+@interface LuggTouchRecorder : UIGestureRecognizer
+- (nullable NSValue *)takeTap;
+- (void)discardTap;
+@end
+
+@implementation LuggTouchRecorder {
+  NSValue *_tap;
+  CFTimeInterval _endedAt;
+}
+
+- (instancetype)init {
+  if (self = [super initWithTarget:nil action:nil]) {
+    self.cancelsTouchesInView = NO;
+    self.delaysTouchesBegan = NO;
+    self.delaysTouchesEnded = NO;
+  }
+  return self;
+}
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+  [self discardTap];
+  if (event.allTouches.count != 1) {
+    self.state = UIGestureRecognizerStateFailed;
+    return;
+  }
+  _tap =
+      [NSValue valueWithCGPoint:[touches.anyObject locationInView:self.view]];
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+  _endedAt = CACurrentMediaTime();
+  self.state = UIGestureRecognizerStateFailed;
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches
+               withEvent:(UIEvent *)event {
+  [self discardTap];
+  self.state = UIGestureRecognizerStateFailed;
+}
+
+- (void)discardTap {
+  _tap = nil;
+  _endedAt = 0;
+}
+
+- (nullable NSValue *)takeTap {
+  // The SDK may wait for a possible double tap before reporting a click.
+  NSValue *tap =
+      _endedAt && CACurrentMediaTime() - _endedAt <= 0.5 ? _tap : nil;
+  [self discardTap];
+  return tap;
+}
+
+- (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other {
+  return NO;
+}
+
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other {
+  return NO;
+}
+
+@end
+
 @interface GoogleMapProvider () <
     LuggMarkerViewDelegate, LuggCalloutViewDelegate, LuggPolylineViewDelegate,
     LuggPolygonViewDelegate, LuggCircleViewDelegate,
@@ -81,6 +149,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 @implementation GoogleMapProvider {
   UIView *_wrapperView;
   GMSMapView *_mapView;
+  LuggTouchRecorder *_touchRecorder;
   BOOL _isMapReady;
   BOOL _isDragging;
   BOOL _didRenderTiles;
@@ -174,6 +243,8 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   _mapView.autoresizingMask =
       UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   _mapView.delegate = self;
+  _touchRecorder = [[LuggTouchRecorder alloc] init];
+  [_mapView addGestureRecognizer:_touchRecorder];
   _mapView.paddingAdjustmentBehavior =
       kGMSMapViewPaddingAdjustmentBehaviorNever;
   _mapView.preferredFrameRate = _idleFrameRate;
@@ -429,6 +500,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   [self cameraWillMove];
   _isDragging = gesture;
   if (_isDragging) {
+    [_touchRecorder discardTap];
     for (GMSPolylineAnimator *animator in _polylineAnimators.objectEnumerator) {
       [animator pause];
     }
@@ -477,8 +549,26 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
 - (void)mapView:(GMSMapView *)mapView
     didTapAtCoordinate:(CLLocationCoordinate2D)coordinate {
+  [_touchRecorder discardTap];
   [self dismissNonBubbledCallout];
   CGPoint point = [mapView.projection pointForCoordinate:coordinate];
+  // A tap just outside a marker's pixels still opens it
+  GMSMarker *marker = [self markerAtPoint:point preferred:nil];
+  if (marker) {
+    // Google deselects the current marker after this callback returns.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      if (marker.map == mapView) {
+        [self pressMarker:marker resolved:YES];
+      }
+    });
+    return;
+  }
+  [self pressMapAtPoint:point];
+}
+
+- (void)pressMapAtPoint:(CGPoint)point {
+  CLLocationCoordinate2D coordinate =
+      [_mapView.projection coordinateForPoint:point];
   [_delegate mapProviderDidPress:coordinate.latitude
                        longitude:coordinate.longitude
                                x:point.x
@@ -487,6 +577,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
 - (void)mapView:(GMSMapView *)mapView
     didLongPressAtCoordinate:(CLLocationCoordinate2D)coordinate {
+  [_touchRecorder discardTap];
   CGPoint point = [mapView.projection pointForCoordinate:coordinate];
   [_delegate mapProviderDidLongPress:coordinate.latitude
                            longitude:coordinate.longitude
@@ -495,6 +586,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 }
 
 - (void)mapView:(GMSMapView *)mapView didTapOverlay:(GMSOverlay *)overlay {
+  [_touchRecorder discardTap];
   if ([overlay isKindOfClass:[GMSPolygon class]]) {
     GMSPolygon *polygon = (GMSPolygon *)overlay;
     LuggPolygonView *polygonView = [_polygonToViewMap objectForKey:polygon];
@@ -517,9 +609,107 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   }
 }
 
-- (BOOL)mapView:(GMSMapView *)mapView didTapMarker:(GMSMarker *)marker {
+// The marker a tap at `point` meant, from the pixels markers draw (see
+// LuggMarkerHitPicker). Markers on a path move between frames, and markers
+// without a custom view draw the SDK's pin, so they aren't checked.
+- (nullable GMSMarker *)markerAtPoint:(CGPoint)point
+                            preferred:(nullable GMSMarker *)preferred {
+  LuggMarkerHitPicker *picker = [[LuggMarkerHitPicker alloc]
+      initWithTieBreaker:^BOOL(GMSMarker *candidate, GMSMarker *current) {
+        if (candidate.iconView && current.iconView) {
+          NSComparisonResult order =
+              LuggCompareDrawingOrder(candidate.iconView, current.iconView);
+          if (order != NSOrderedSame) {
+            return order == NSOrderedDescending;
+          }
+          if (candidate.zIndex != current.zIndex) {
+            return candidate.zIndex > current.zIndex;
+          }
+        }
+        return current != preferred;
+      }];
+  BOOL preferredUnmeasured = NO;
+  double now = LuggWallClockMilliseconds();
+  for (GMSMarker *marker in _markerToViewMap) {
+    LuggMarkerView *view = [_markerToViewMap objectForKey:marker];
+    LuggMarkerPath *path = [_markerPaths objectForKey:marker];
+    // A live icon view fades itself, so the SDK marker stays opaque
+    if (!view || !view.hasCustomView || marker.map == nil ||
+        view.opacity <= 0 || [path isActiveAt:now]) {
+      continue;
+    }
+    // Core Animation leaves the model at the start of a completed path.
+    CLLocationDegrees rotation = marker.rotation;
+    CLLocationCoordinate2D position =
+        path ? [path coordinateAt:now rotation:&rotation] : marker.position;
+    CGPoint anchor = [_mapView.projection pointForCoordinate:position];
+    CGFloat dx = point.x - anchor.x;
+    CGFloat dy = point.y - anchor.y;
+    CGFloat distance;
+    if (view.rasterize) {
+      // The SDK turns the image clockwise around its anchor, so the tap turns
+      // back
+      double radians = -rotation * M_PI / 180;
+      CGPoint offset = CGPointMake(dx * cos(radians) - dy * sin(radians),
+                                   dx * sin(radians) + dy * cos(radians));
+      distance = [view hitDistanceAtOffset:offset slop:LuggMarkerHitSlop];
+    } else {
+      // The SDK places a live icon view's anchor at the marker's point, and
+      // the view's transform turns and scales it around that anchor. This
+      // doesn't read the view's place in the view hierarchy, which the SDK
+      // only sets up on its next frame.
+      distance = [view iconViewHitDistanceAtOffset:CGPointMake(dx, dy)
+                                              slop:LuggMarkerHitSlop];
+      if (isnan(distance)) {
+        preferredUnmeasured = preferredUnmeasured || marker == preferred;
+        continue;
+      }
+    }
+    // The SDK draws live icon views above every marker image, whatever their
+    // zIndex, so live markers tie here and their drawing order decides
+    [picker addMarker:marker
+               zIndex:view.rasterize ? marker.zIndex : INFINITY
+             distance:distance];
+  }
+  // A live marker that can't be measured keeps the SDK's pick
+  return picker.marker ?: (preferredUnmeasured ? preferred : nil);
+}
+
+// The SDK takes taps on a marker image's transparent parts, so the tap point
+// decides. Nil when the tap isn't near any marker's pixels.
+- (nullable GMSMarker *)resolveTappedMarker:(GMSMarker *)clicked
+                                        tap:(nullable NSValue *)tap {
+  LuggMarkerView *view = [_markerToViewMap objectForKey:clicked];
+  BOOL hidden = view ? view.opacity <= 0 : clicked.opacity <= 0;
+  if (!hidden && (!view || !view.hasCustomView ||
+                  [view.path isActiveAt:LuggWallClockMilliseconds()])) {
+    return clicked;
+  }
+  if (!tap) {
+    return hidden ? nil : clicked;
+  }
+  return [self markerAtPoint:tap.CGPointValue preferred:clicked];
+}
+
+- (BOOL)mapView:(GMSMapView *)mapView didTapMarker:(GMSMarker *)clicked {
   [self dismissNonBubbledCallout];
 
+  NSValue *tap = [_touchRecorder takeTap];
+  GMSMarker *marker = [self resolveTappedMarker:clicked tap:tap];
+  if (!marker) {
+    if (tap) {
+      mapView.selectedMarker = nil;
+      [self pressMapAtPoint:tap.CGPointValue];
+    }
+    return YES;
+  }
+  return [self pressMarker:marker resolved:marker != clicked];
+}
+
+// Returns whether the press is handled; NO lets the SDK center on the marker
+// and select it, which it can only do for the marker it picked.
+- (BOOL)pressMarker:(GMSMarker *)marker resolved:(BOOL)resolved {
+  GMSMapView *mapView = _mapView;
   LuggMarkerView *markerView = [_markerToViewMap objectForKey:marker];
   if (markerView) {
     CLLocationCoordinate2D position = marker.position;
@@ -558,11 +748,17 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
       return YES;
     }
   }
-  return NO;
+  if (!resolved) {
+    return NO;
+  }
+  [mapView animateToLocation:marker.position];
+  mapView.selectedMarker = marker;
+  return YES;
 }
 
 - (void)mapView:(GMSMapView *)mapView
     didBeginDraggingMarker:(GMSMarker *)marker {
+  [_touchRecorder discardTap];
   LuggMarkerView *markerView = [_markerToViewMap objectForKey:marker];
   if (markerView) {
     [markerView updateCoordinate:marker.position];

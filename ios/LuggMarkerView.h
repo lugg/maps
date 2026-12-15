@@ -30,12 +30,37 @@ static inline double LuggWallClockMilliseconds(void) {
 // Milliseconds into the path at wall-clock `now`, wrapped into a lap when
 // looping.
 - (double)progressAt:(double)now;
+- (BOOL)isActiveAt:(double)now;
 // Position at wall-clock `now`. Sets `rotation` only when the path has
 // rotations.
 - (CLLocationCoordinate2D)coordinateAt:(double)now
                               rotation:(nullable CLLocationDegrees *)rotation;
 
 @end
+
+// A pixel at least this opaque, of 255, takes taps; a soft shadow doesn't
+static const uint8_t LuggMarkerHitMinAlpha = 64;
+// How far from a marker's opaque pixels a tap still opens it, in points
+static const CGFloat LuggMarkerHitSlop = 10;
+
+// Picks the marker a tap meant from the pixels markers draw. The maps SDKs
+// take taps on a marker image's transparent parts (such as room left for a
+// shadow), so a tap meant for one marker can open another. A marker that
+// draws at the tap wins, otherwise the nearest opaque pixel wins. Break
+// ties by zIndex, then by the provider's drawing order.
+@interface LuggMarkerHitPicker : NSObject
+@property(nonatomic, readonly, nullable) id marker;
+- (instancetype)initWithTieBreaker:(BOOL (^)(id candidate,
+                                             id current))tieBreaker;
+// `distance` from -[LuggMarkerView hitDistanceAtOffset:slop:]
+- (void)addMarker:(id)marker zIndex:(CGFloat)zIndex distance:(CGFloat)distance;
+@end
+
+// Which of two views Core Animation draws on top: below their closest common
+// ancestor, the branch with the higher zPosition, then the later subview.
+// NSOrderedSame when they don't share an ancestor.
+FOUNDATION_EXTERN NSComparisonResult LuggCompareDrawingOrder(UIView *a,
+                                                             UIView *b);
 
 @protocol LuggMarkerViewDelegate <NSObject>
 @optional
@@ -85,6 +110,17 @@ static inline double LuggWallClockMilliseconds(void) {
 // resolution
 - (void)setNeedsIconRefresh;
 - (void)resetIconViewTransform;
+// Distance in points from a tap to the nearest opaque pixel the marker draws,
+// or -1 when none is within `slop`. `offset` is the tap's offset from the
+// marker's anchor on the screen, turned back by the marker's rotation. A
+// marker that isn't rasterized counts its bounds as opaque.
+- (CGFloat)hitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop;
+// Distance in points from a tap to the icon view as it's drawn, for a marker
+// that shows its icon view live: the view's transform turns and scales it
+// around its anchor. `offset` is the tap's offset from the marker's anchor on
+// the screen. -1 when it isn't within `slop` or isn't drawn, NAN when the
+// view's geometry can't be measured.
+- (CGFloat)iconViewHitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop;
 - (void)emitPressEventWithPoint:(CGPoint)point;
 - (void)emitDragStartEventWithPoint:(CGPoint)point;
 - (void)emitDragChangeEventWithPoint:(CGPoint)point;
