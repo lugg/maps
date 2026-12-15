@@ -108,6 +108,12 @@ static const CGFloat LuggMarkerHitSlop = 10;
 // marker's anchor on the screen, turned back by the marker's rotation. A
 // marker that isn't rasterized counts its bounds as opaque.
 - (CGFloat)hitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop;
+// Distance in points from a tap at `point` in `view` to the icon view as it's
+// drawn, with its transform, or -1 when it isn't within `slop` or isn't shown
+// in `view`. For a marker that shows its icon view live.
+- (CGFloat)iconViewHitDistanceAtPoint:(CGPoint)point
+                               inView:(UIView *)view
+                                 slop:(CGFloat)slop;
 - (void)emitPressEventWithPoint:(CGPoint)point;
 - (void)emitDragStartEventWithPoint:(CGPoint)point;
 - (void)emitDragChangeEventWithPoint:(CGPoint)point;

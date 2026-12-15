@@ -201,10 +201,14 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     postDelayed(runnable, ICON_REFRESH_DELAY_MS)
   }
 
+  // Whether the marker shows: a live view is hidden until the map can place it
+  val isDrawn: Boolean
+    get() = opacity > 0f && (!hasCustomView || rasterize || contentView.visibility == View.VISIBLE)
+
   // Distance in screen pixels from a tap to the nearest opaque pixel the
   // marker draws, or null when none is within `slop`. (dx, dy) is the tap's
-  // offset from the marker's anchor on the screen, turned back by the marker's
-  // rotation. A marker that isn't rasterized counts its bounds as opaque.
+  // offset from the marker's anchor on the screen, turned back by the rotation
+  // it's drawn at. A marker that isn't rasterized counts its bounds as opaque.
   fun hitDistance(dx: Float, dy: Float, slop: Float): Float? {
     val (width, height) = measureContentBounds()
     val w = width * scale

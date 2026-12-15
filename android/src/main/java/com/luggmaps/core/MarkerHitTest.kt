@@ -1,8 +1,10 @@
 package com.luggmaps.core
 
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 // Finds the marker a tap meant from the pixels each marker draws. The maps
@@ -17,6 +19,21 @@ object MarkerHitTest {
   const val SLOP_DP = 10f
 
   class Candidate<T>(val marker: T, val zIndex: Float, val distance: Float)
+
+  // The SDK turns a rasterized marker's image with the marker. A live view
+  // (rasterize={false}) is drawn over the map upright, whatever the marker's
+  // rotation.
+  fun drawnRotation(rasterize: Boolean, markerRotation: Float): Float = if (rasterize) markerRotation else 0f
+
+  // A tap's offset (dx, dy) from a marker's anchor on the screen, turned back
+  // by the marker's clockwise `rotation` in degrees into the marker's frame
+  fun unrotate(dx: Float, dy: Float, rotation: Float): Pair<Float, Float> {
+    if (rotation == 0f) return dx to dy
+    val radians = Math.toRadians(-rotation.toDouble())
+    val c = cos(radians)
+    val s = sin(radians)
+    return (dx * c - dy * s).toFloat() to (dx * s + dy * c).toFloat()
+  }
 
   // The cells of an image's row or column within `slop` of `position`
   fun cellRange(count: Int, cellSize: Float, position: Float, slop: Float): IntRange {

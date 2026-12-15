@@ -54,7 +54,6 @@ import com.luggmaps.LuggTileOverlayViewDelegate
 import com.luggmaps.extensions.findViewByTag
 import java.net.URL
 import kotlin.math.atan
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.log2
@@ -411,14 +410,10 @@ class GoogleMapProvider(private val context: Context) :
     val slop = MarkerHitTest.SLOP_DP * context.resources.displayMetrics.density
     val candidates = ArrayList<MarkerHitTest.Candidate<Marker>>()
     for ((marker, view) in markerToViewMap) {
-      if (!marker.isVisible || marker.alpha <= 0f || !view.hasCustomView || view.hasPath) continue
+      if (!marker.isVisible || !view.isDrawn || !view.hasCustomView || view.hasPath) continue
       val anchor = map.projection.toScreenLocation(marker.position)
-      // The SDK turns a marker clockwise around its anchor, so the tap turns back
-      val radians = Math.toRadians(-marker.rotation.toDouble())
-      val dx = x - anchor.x
-      val dy = y - anchor.y
-      val offsetX = (dx * cos(radians) - dy * sin(radians)).toFloat()
-      val offsetY = (dx * sin(radians) + dy * cos(radians)).toFloat()
+      val rotation = MarkerHitTest.drawnRotation(view.rasterize, marker.rotation)
+      val (offsetX, offsetY) = MarkerHitTest.unrotate(x - anchor.x, y - anchor.y, rotation)
       val distance = view.hitDistance(offsetX, offsetY, slop) ?: continue
       candidates.add(MarkerHitTest.Candidate(marker, marker.zIndex, distance))
     }
@@ -429,7 +424,7 @@ class GoogleMapProvider(private val context: Context) :
   // point decides. Null when the tap isn't near any marker's pixels.
   private fun resolveTappedMarker(clicked: Marker): Marker? {
     val view = markerToViewMap[clicked]
-    val hidden = clicked.alpha <= 0f
+    val hidden = view?.let { !it.isDrawn } ?: (clicked.alpha <= 0f)
     if (!hidden && (view == null || !view.hasCustomView || view.hasPath)) return clicked
     val tap = tapPoint ?: return if (hidden) null else clicked
     return markerAt(tap.x, tap.y, clicked)

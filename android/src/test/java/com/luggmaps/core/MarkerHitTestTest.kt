@@ -97,4 +97,37 @@ class MarkerHitTestTest {
   fun noCandidatesPicksNothing() {
     assertNull(MarkerHitTest.pick(emptyList<Candidate<String>>()))
   }
+
+  @Test
+  fun unrotateTurnsTapBackIntoMarkerFrame() {
+    val (x, y) = MarkerHitTest.unrotate(0f, 30f, 90f)
+    assertEquals(30f, x, 0.0001f)
+    assertEquals(0f, y, 0.0001f)
+    assertEquals(3f to 4f, MarkerHitTest.unrotate(3f, 4f, 0f))
+  }
+
+  @Test
+  fun liveViewIsDrawnUpright() {
+    assertEquals(90f, MarkerHitTest.drawnRotation(rasterize = true, markerRotation = 90f), 0f)
+    assertEquals(0f, MarkerHitTest.drawnRotation(rasterize = false, markerRotation = 90f), 0f)
+  }
+
+  // An 80 x 20 bar anchored at its center, with the marker turned 90 degrees
+  private fun barDistance(dx: Float, dy: Float, rasterize: Boolean): Float? {
+    val rotation = MarkerHitTest.drawnRotation(rasterize, 90f)
+    val (x, y) = MarkerHitTest.unrotate(dx, dy, rotation)
+    return MarkerHitTest.distanceToOpaque(1, 1, 80f, 20f, x + 40f, y + 10f, 10f) { _, _ -> true }
+  }
+
+  @Test
+  fun rasterizedBarTurnsWithMarker() {
+    assertEquals(0f, barDistance(0f, 30f, rasterize = true)!!, 0f)
+    assertNull(barDistance(30f, 0f, rasterize = true))
+  }
+
+  @Test
+  fun liveBarStaysUpright() {
+    assertEquals(0f, barDistance(30f, 0f, rasterize = false)!!, 0f)
+    assertNull(barDistance(0f, 30f, rasterize = false))
+  }
 }

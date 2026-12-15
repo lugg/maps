@@ -526,6 +526,27 @@ static CGFloat LuggDistanceToOpaque(const uint8_t *_Nullable alpha,
                               w / columns, h / rows, point, slop);
 }
 
+- (CGFloat)iconViewHitDistanceAtPoint:(CGPoint)point
+                               inView:(UIView *)view
+                                 slop:(CGFloat)slop {
+  UIView *iconView = _iconView;
+  CGRect bounds = iconView.bounds;
+  if (!(_scale > 0) || iconView.hidden || CGRectIsEmpty(bounds) ||
+      ![iconView isDescendantOfView:view]) {
+    return -1;
+  }
+  CGPoint local = [iconView convertPoint:point fromView:view];
+  CGPoint nearest = CGPointMake(
+      MIN(MAX(local.x, CGRectGetMinX(bounds)), CGRectGetMaxX(bounds)),
+      MIN(MAX(local.y, CGRectGetMinY(bounds)), CGRectGetMaxY(bounds)));
+  if (CGPointEqualToPoint(nearest, local)) {
+    return 0;
+  }
+  CGPoint drawn = [view convertPoint:nearest fromView:iconView];
+  CGFloat distance = hypot(point.x - drawn.x, point.y - drawn.y);
+  return distance <= slop ? distance : -1;
+}
+
 - (void)invalidateIconImage {
   _iconRefreshGeneration++;
   _iconImage = nil;

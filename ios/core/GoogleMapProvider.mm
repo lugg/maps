@@ -577,21 +577,29 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
       [[LuggMarkerHitPicker alloc] initWithPreferred:preferred];
   for (GMSMarker *marker in _markerToViewMap) {
     LuggMarkerView *view = [_markerToViewMap objectForKey:marker];
+    // A live icon view fades itself, so the SDK marker stays opaque
     if (!view || !view.hasCustomView || marker.map == nil ||
-        marker.opacity <= 0 || [_markerPaths objectForKey:marker]) {
+        view.opacity <= 0 || [_markerPaths objectForKey:marker]) {
       continue;
     }
-    CGPoint anchor = [_mapView.projection pointForCoordinate:marker.position];
-    // The SDK turns a marker clockwise around its anchor, so the tap turns
-    // back
-    double radians = -marker.rotation * M_PI / 180;
-    CGFloat dx = point.x - anchor.x;
-    CGFloat dy = point.y - anchor.y;
-    CGPoint offset = CGPointMake(dx * cos(radians) - dy * sin(radians),
-                                 dx * sin(radians) + dy * cos(radians));
-    [picker addMarker:marker
-               zIndex:marker.zIndex
-             distance:[view hitDistanceAtOffset:offset slop:LuggMarkerHitSlop]];
+    CGFloat distance;
+    if (view.rasterize) {
+      CGPoint anchor = [_mapView.projection pointForCoordinate:marker.position];
+      // The SDK turns the image clockwise around its anchor, so the tap turns
+      // back
+      double radians = -marker.rotation * M_PI / 180;
+      CGFloat dx = point.x - anchor.x;
+      CGFloat dy = point.y - anchor.y;
+      CGPoint offset = CGPointMake(dx * cos(radians) - dy * sin(radians),
+                                   dx * sin(radians) + dy * cos(radians));
+      distance = [view hitDistanceAtOffset:offset slop:LuggMarkerHitSlop];
+    } else {
+      // A live icon view turns and scales in its own transform
+      distance = [view iconViewHitDistanceAtPoint:point
+                                           inView:_mapView
+                                             slop:LuggMarkerHitSlop];
+    }
+    [picker addMarker:marker zIndex:marker.zIndex distance:distance];
   }
   return picker.marker;
 }
@@ -600,7 +608,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 // decides. Nil when the tap isn't near any marker's pixels.
 - (nullable GMSMarker *)resolveTappedMarker:(GMSMarker *)clicked {
   LuggMarkerView *view = [_markerToViewMap objectForKey:clicked];
-  BOOL hidden = clicked.opacity <= 0;
+  BOOL hidden = view ? view.opacity <= 0 : clicked.opacity <= 0;
   if (!hidden &&
       (!view || !view.hasCustomView || [_markerPaths objectForKey:clicked])) {
     return clicked;
