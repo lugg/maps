@@ -582,6 +582,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
       initWithTieBreaker:^BOOL(id candidate, id current) {
         return current != preferred;
       }];
+  BOOL preferredUnmeasured = NO;
   for (GMSMarker *marker in _markerToViewMap) {
     LuggMarkerView *view = [_markerToViewMap objectForKey:marker];
     // A live icon view fades itself, so the SDK marker stays opaque
@@ -589,26 +590,33 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
         view.opacity <= 0 || [_markerPaths objectForKey:marker]) {
       continue;
     }
+    CGPoint anchor = [_mapView.projection pointForCoordinate:marker.position];
+    CGFloat dx = point.x - anchor.x;
+    CGFloat dy = point.y - anchor.y;
     CGFloat distance;
     if (view.rasterize) {
-      CGPoint anchor = [_mapView.projection pointForCoordinate:marker.position];
       // The SDK turns the image clockwise around its anchor, so the tap turns
       // back
       double radians = -marker.rotation * M_PI / 180;
-      CGFloat dx = point.x - anchor.x;
-      CGFloat dy = point.y - anchor.y;
       CGPoint offset = CGPointMake(dx * cos(radians) - dy * sin(radians),
                                    dx * sin(radians) + dy * cos(radians));
       distance = [view hitDistanceAtOffset:offset slop:LuggMarkerHitSlop];
     } else {
-      // A live icon view turns and scales in its own transform
-      distance = [view iconViewHitDistanceAtPoint:point
-                                           inView:_mapView
-                                             slop:LuggMarkerHitSlop];
+      // The SDK places a live icon view's anchor at the marker's point, and
+      // the view's transform turns and scales it around that anchor. This
+      // doesn't read the view's place in the view hierarchy, which the SDK
+      // only sets up on its next frame.
+      distance = [view iconViewHitDistanceAtOffset:CGPointMake(dx, dy)
+                                              slop:LuggMarkerHitSlop];
+      if (isnan(distance)) {
+        preferredUnmeasured = preferredUnmeasured || marker == preferred;
+        continue;
+      }
     }
     [picker addMarker:marker zIndex:marker.zIndex distance:distance];
   }
-  return picker.marker;
+  // A live marker that can't be measured keeps the SDK's pick
+  return picker.marker ?: (preferredUnmeasured ? preferred : nil);
 }
 
 // The SDK takes taps on a marker image's transparent parts, so the tap point

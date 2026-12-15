@@ -526,24 +526,35 @@ static CGFloat LuggDistanceToOpaque(const uint8_t *_Nullable alpha,
                               w / columns, h / rows, point, slop);
 }
 
-- (CGFloat)iconViewHitDistanceAtPoint:(CGPoint)point
-                               inView:(UIView *)view
-                                 slop:(CGFloat)slop {
+- (CGFloat)iconViewHitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop {
   UIView *iconView = _iconView;
   CGRect bounds = iconView.bounds;
-  if (!(_scale > 0) || iconView.hidden || CGRectIsEmpty(bounds) ||
-      ![iconView isDescendantOfView:view]) {
+  if (!(_scale > 0) || iconView.hidden || CGRectIsEmpty(bounds)) {
     return -1;
   }
-  CGPoint local = [iconView convertPoint:point fromView:view];
+  CGAffineTransform transform = iconView.transform;
+  transform.tx = 0;
+  transform.ty = 0;
+  CGFloat determinant = transform.a * transform.d - transform.b * transform.c;
+  if (!isfinite(determinant) || fabs(determinant) < 1e-9 ||
+      !isfinite(offset.x) || !isfinite(offset.y)) {
+    return NAN;
+  }
+  CGPoint anchor =
+      CGPointMake(CGRectGetMinX(bounds) + _anchor.x * CGRectGetWidth(bounds),
+                  CGRectGetMinY(bounds) + _anchor.y * CGRectGetHeight(bounds));
+  CGPoint unturned =
+      CGPointApplyAffineTransform(offset, CGAffineTransformInvert(transform));
+  CGPoint local = CGPointMake(anchor.x + unturned.x, anchor.y + unturned.y);
   CGPoint nearest = CGPointMake(
       MIN(MAX(local.x, CGRectGetMinX(bounds)), CGRectGetMaxX(bounds)),
       MIN(MAX(local.y, CGRectGetMinY(bounds)), CGRectGetMaxY(bounds)));
   if (CGPointEqualToPoint(nearest, local)) {
     return 0;
   }
-  CGPoint drawn = [view convertPoint:nearest fromView:iconView];
-  CGFloat distance = hypot(point.x - drawn.x, point.y - drawn.y);
+  CGPoint drawn = CGPointApplyAffineTransform(
+      CGPointMake(nearest.x - anchor.x, nearest.y - anchor.y), transform);
+  CGFloat distance = hypot(offset.x - drawn.x, offset.y - drawn.y);
   return distance <= slop ? distance : -1;
 }
 
