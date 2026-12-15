@@ -96,6 +96,29 @@ class MarkerHitTestTest {
   }
 
   @Test
+  fun tapExactlySlopOutsideEachEdgeHits() {
+    val solid = { _: Int, _: Int -> true }
+    val at = { x: Float, y: Float -> MarkerHitTest.distanceToOpaque(40, 40, 1f, 1f, x, y, 10f, solid) }
+    assertEquals(10f, at(-10f, 20f)!!, 0.0001f)
+    assertEquals(10f, at(50f, 20f)!!, 0.0001f)
+    assertEquals(10f, at(20f, -10f)!!, 0.0001f)
+    assertEquals(10f, at(20f, 50f)!!, 0.0001f)
+    assertNull(at(-10.01f, 20f))
+    assertNull(at(50.01f, 20f))
+    assertNull(at(20f, -10.01f))
+    assertNull(at(20f, 50.01f))
+  }
+
+  @Test
+  fun tapExactlySlopPastAnOpaqueCellEdgeInsideTheImageHits() {
+    // Opaque in its left half: a tap at x = 30 is exactly 10 right of cell 19
+    val leftHalf = { i: Int, _: Int -> i < 20 }
+    assertEquals(10f, MarkerHitTest.distanceToOpaque(40, 40, 1f, 1f, 30f, 20f, 10f, leftHalf)!!, 0.0001f)
+    assertEquals(19..39, MarkerHitTest.cellRange(40, 1f, 30f, 10f))
+    assertNull(MarkerHitTest.distanceToOpaque(40, 40, 1f, 1f, 30.01f, 20f, 10f, leftHalf))
+  }
+
+  @Test
   fun markerDrawnAtTapBeatsNearerMarkerAbove() {
     val picked = MarkerHitTest.pick(listOf(Candidate("above", 10f, 3f), Candidate("below", 5f, 0f)))
     assertEquals("below", picked)

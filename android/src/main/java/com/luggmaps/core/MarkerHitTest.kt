@@ -1,5 +1,6 @@
 package com.luggmaps.core
 
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
@@ -63,10 +64,11 @@ object MarkerHitTest {
     return (dx * c - dy * s).toFloat() to (dx * s + dy * c).toFloat()
   }
 
-  // The cells of an image's row or column within `slop` of `position`
+  // The cells of an image's row or column within `slop` of `position`. A cell
+  // whose far edge is exactly `slop` away counts.
   fun cellRange(count: Int, cellSize: Float, position: Float, slop: Float): IntRange {
     if (count <= 0 || cellSize <= 0f) return IntRange.EMPTY
-    val first = max(0, floor((position - slop) / cellSize).toInt())
+    val first = max(0, ceil((position - slop) / cellSize).toInt() - 1)
     val last = min(count - 1, floor((position + slop) / cellSize).toInt())
     return first..last
   }
