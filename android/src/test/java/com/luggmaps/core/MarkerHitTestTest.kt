@@ -1,0 +1,100 @@
+package com.luggmaps.core
+
+import com.luggmaps.core.MarkerHitTest.Candidate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MarkerHitTestTest {
+  // A 10 x 10 image, opaque in its 4 x 4 middle (cells 3..6), like a tile
+  // with room left around it for a shadow
+  private val tile = { i: Int, j: Int -> i in 3..6 && j in 3..6 }
+
+  private fun distance(x: Float, y: Float, slop: Float = 2f, cell: Float = 1f): Float? =
+    MarkerHitTest.distanceToOpaque(10, 10, cell, cell, x, y, slop, tile)
+
+  @Test
+  fun tapOnOpaquePixelIsZero() {
+    assertEquals(0f, distance(5f, 5f)!!, 0f)
+  }
+
+  @Test
+  fun tapOnTransparentPixelMeasuresToNearestOpaquePixel() {
+    assertEquals(1.5f, distance(1.5f, 5f)!!, 0.0001f)
+    assertEquals(0.5f, distance(7.5f, 5f)!!, 0.0001f)
+  }
+
+  @Test
+  fun diagonalDistanceIsEuclidean() {
+    assertEquals(1.4142f, distance(2f, 2f)!!, 0.0001f)
+  }
+
+  @Test
+  fun tapBeyondSlopIsNull() {
+    assertNull(distance(0.5f, 5f, slop = 2f))
+    assertEquals(2.5f, distance(0.5f, 5f, slop = 3f)!!, 0.0001f)
+  }
+
+  @Test
+  fun tapOutsideImageCountsWithinSlop() {
+    val solid = { _: Int, _: Int -> true }
+    assertEquals(3f, MarkerHitTest.distanceToOpaque(10, 10, 1f, 1f, -3f, 5f, 4f, solid)!!, 0.0001f)
+    assertNull(MarkerHitTest.distanceToOpaque(10, 10, 1f, 1f, -5f, 5f, 4f, solid))
+  }
+
+  @Test
+  fun cellsScaleToScreen() {
+    // Drawn at 3 screen pixels per image pixel: the opaque middle spans 9..21
+    assertEquals(0f, distance(15f, 15f, slop = 6f, cell = 3f)!!, 0f)
+    assertEquals(4f, distance(5f, 15f, slop = 6f, cell = 3f)!!, 0.0001f)
+  }
+
+  @Test
+  fun transparentImageIsNeverHit() {
+    assertNull(MarkerHitTest.distanceToOpaque(10, 10, 1f, 1f, 5f, 5f, 10f) { _, _ -> false })
+  }
+
+  @Test
+  fun cellRangeClampsToImage() {
+    assertEquals(0..3, MarkerHitTest.cellRange(10, 1f, 1.5f, 2f))
+    assertEquals(7..9, MarkerHitTest.cellRange(10, 1f, 9.5f, 2f))
+    assertEquals(IntRange.EMPTY, MarkerHitTest.cellRange(10, 1f, -5f, 2f))
+    assertEquals(IntRange.EMPTY, MarkerHitTest.cellRange(0, 1f, 0f, 2f))
+  }
+
+  @Test
+  fun markerDrawnAtTapBeatsNearerMarkerAbove() {
+    val picked = MarkerHitTest.pick(listOf(Candidate("above", 10f, 3f), Candidate("below", 5f, 0f)))
+    assertEquals("below", picked)
+  }
+
+  @Test
+  fun topMarkerDrawnAtTapWins() {
+    val picked = MarkerHitTest.pick(listOf(Candidate("low", 1f, 0f), Candidate("high", 2f, 0f), Candidate("mid", 1.5f, 0f)))
+    assertEquals("high", picked)
+  }
+
+  @Test
+  fun equalZIndexAtTapPrefersSdkPickThenLast() {
+    val candidates = listOf(Candidate("first", 1f, 0f), Candidate("second", 1f, 0f), Candidate("third", 1f, 0f))
+    assertEquals("second", MarkerHitTest.pick(candidates, preferred = "second"))
+    assertEquals("third", MarkerHitTest.pick(candidates))
+  }
+
+  @Test
+  fun withoutMarkerAtTapNearestWins() {
+    val picked = MarkerHitTest.pick(listOf(Candidate("far", 10f, 8f), Candidate("near", 1f, 2f)))
+    assertEquals("near", picked)
+  }
+
+  @Test
+  fun equallyNearMarkersPickTopOne() {
+    val picked = MarkerHitTest.pick(listOf(Candidate("low", 1f, 4f), Candidate("high", 2f, 4f)))
+    assertEquals("high", picked)
+  }
+
+  @Test
+  fun noCandidatesPicksNothing() {
+    assertNull(MarkerHitTest.pick(emptyList<Candidate<String>>()))
+  }
+}

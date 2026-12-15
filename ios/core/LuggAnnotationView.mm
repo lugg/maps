@@ -22,15 +22,21 @@ UIView *_Nullable LuggAnnotationHitTest(UIView *self, CGPoint point,
 
 @implementation LuggAnnotationView
 
-- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+- (BOOL)defaultPointInside:(CGPoint)point withEvent:(UIEvent *)event {
   if ([super pointInside:point withEvent:event])
     return YES;
   return LuggAnnotationPointInside(self, point, event);
 }
 
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+  if (_tapTest)
+    return _tapTest(self, point, event);
+  return [self defaultPointInside:point withEvent:event];
+}
+
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
   UIView *result = [super hitTest:point withEvent:event];
-  if (result)
+  if (result || _tapTest)
     return result;
   return LuggAnnotationHitTest(self, point, event);
 }

@@ -163,6 +163,8 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   UIView *_iconView;
   LuggCalloutView *_calloutView;
   UIImage *_iconImage;
+  UIImage *_iconAlphaSource;
+  NSData *_iconAlpha;
   CGFloat _iconImageScale;
   CGSize _iconImageSize;
   NSUInteger _iconRefreshGeneration;
@@ -439,9 +441,96 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
                        orientation:UIImageOrientationUp];
 }
 
+// Distance from `point` to the nearest opaque cell of a columns x rows image
+// drawn with cells of cellWidth x cellHeight, or -1 when none is within
+// `slop`. Without `alpha` every cell is opaque.
+static CGFloat LuggDistanceToOpaque(const uint8_t *_Nullable alpha,
+                                    size_t columns, size_t rows,
+                                    CGFloat cellWidth, CGFloat cellHeight,
+                                    CGPoint point, CGFloat slop) {
+  NSInteger firstColumn =
+      MAX(0, (NSInteger)floor((point.x - slop) / cellWidth));
+  NSInteger lastColumn = MIN((NSInteger)columns - 1,
+                             (NSInteger)floor((point.x + slop) / cellWidth));
+  NSInteger firstRow = MAX(0, (NSInteger)floor((point.y - slop) / cellHeight));
+  NSInteger lastRow =
+      MIN((NSInteger)rows - 1, (NSInteger)floor((point.y + slop) / cellHeight));
+  CGFloat best = CGFLOAT_MAX;
+  for (NSInteger j = firstRow; j <= lastRow; j++) {
+    CGFloat top = j * cellHeight;
+    CGFloat dy = MAX(0, MAX(top - point.y, point.y - (top + cellHeight)));
+    if (dy >= best) {
+      continue;
+    }
+    for (NSInteger i = firstColumn; i <= lastColumn; i++) {
+      CGFloat left = i * cellWidth;
+      CGFloat dx = MAX(0, MAX(left - point.x, point.x - (left + cellWidth)));
+      CGFloat distance = hypot(dx, dy);
+      if (distance < best && distance <= slop &&
+          (!alpha || alpha[j * columns + i] >= LuggMarkerHitMinAlpha)) {
+        if (distance == 0) {
+          return 0;
+        }
+        best = distance;
+      }
+    }
+  }
+  return best == CGFLOAT_MAX ? -1 : best;
+}
+
+// The alpha channel of the rendered icon, one byte per pixel from the top
+// row, kept until the render changes
+- (nullable NSData *)iconAlpha {
+  CGImageRef image = _iconImage.CGImage;
+  if (!image) {
+    return nil;
+  }
+  if (_iconAlphaSource != _iconImage) {
+    size_t width = CGImageGetWidth(image);
+    size_t height = CGImageGetHeight(image);
+    NSMutableData *data = [NSMutableData dataWithLength:width * height];
+    CGContextRef context =
+        CGBitmapContextCreate(data.mutableBytes, width, height, 8, width, NULL,
+                              (CGBitmapInfo)kCGImageAlphaOnly);
+    if (!context) {
+      return nil;
+    }
+    CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
+    CGContextRelease(context);
+    _iconAlpha = data;
+    _iconAlphaSource = _iconImage;
+  }
+  return _iconAlpha;
+}
+
+- (CGFloat)hitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop {
+  CGSize size = _iconView.bounds.size;
+  CGFloat w = size.width * _scale;
+  CGFloat h = size.height * _scale;
+  if (!(w > 0) || !(h > 0)) {
+    return -1;
+  }
+  CGPoint point =
+      CGPointMake(offset.x + _anchor.x * w, offset.y + _anchor.y * h);
+  if (point.x < -slop || point.y < -slop || point.x > w + slop ||
+      point.y > h + slop) {
+    return -1;
+  }
+  NSData *alpha = _rasterize ? [self iconAlpha] : nil;
+  if (!alpha) {
+    return LuggDistanceToOpaque(NULL, 1, 1, w, h, point, slop);
+  }
+  size_t columns = CGImageGetWidth(_iconImage.CGImage);
+  size_t rows = CGImageGetHeight(_iconImage.CGImage);
+  return LuggDistanceToOpaque((const uint8_t *)alpha.bytes, columns, rows,
+                              w / columns, h / rows, point, slop);
+}
+
 - (void)invalidateIconImage {
   _iconRefreshGeneration++;
   _iconImage = nil;
+  _iconAlphaSource = nil;
+  _iconAlpha = nil;
 }
 
 - (void)setNeedsIconRefresh {
@@ -552,6 +641,49 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
 Class<RCTComponentViewProtocol> LuggMarkerViewCls(void) {
   return LuggMarkerView.class;
+}
+
+@end
+
+@implementation LuggMarkerHitPicker {
+  id _preferred;
+  CGFloat _zIndex;
+  CGFloat _distance;
+}
+
+- (instancetype)initWithPreferred:(id)preferred {
+  if (self = [super init]) {
+    _preferred = preferred;
+  }
+  return self;
+}
+
+- (void)addMarker:(id)marker zIndex:(CGFloat)zIndex distance:(CGFloat)distance {
+  if (distance < 0) {
+    return;
+  }
+  if (_marker) {
+    BOOL onTap = distance == 0;
+    BOOL currentOnTap = _distance == 0;
+    if (onTap != currentOnTap) {
+      if (!onTap) {
+        return;
+      }
+    } else if (!onTap && distance != _distance) {
+      if (distance > _distance) {
+        return;
+      }
+    } else if (zIndex != _zIndex) {
+      if (zIndex < _zIndex) {
+        return;
+      }
+    } else if (_marker == _preferred) {
+      return;
+    }
+  }
+  _marker = marker;
+  _zIndex = zIndex;
+  _distance = distance;
 }
 
 @end

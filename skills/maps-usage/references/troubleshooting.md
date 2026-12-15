@@ -15,6 +15,7 @@ Common issues with `@lugg/maps`, organized by symptom.
 - [Marker snaps back after dragging](#marker-snaps-back-after-dragging)
 - [Marker animation janks or re-renders every frame](#marker-animation-janks-or-re-renders-every-frame)
 - [Overlapping markers stack wrong](#overlapping-markers-stack-wrong)
+- [Pressing one marker opens another](#pressing-one-marker-opens-another)
 - [Center pin / selected coordinate is offset under a sheet](#center-pin--selected-coordinate-is-offset-under-a-sheet)
 - [Sheet insets reset when another prop changes](#sheet-insets-reset-when-another-prop-changes)
 - [`e.nativeEvent.dragging` is undefined](#enativeeventdragging-is-undefined)
@@ -119,6 +120,12 @@ Common issues with `@lugg/maps`, organized by symptom.
 ## Overlapping markers stack wrong
 
 **Fix:** `zIndex={Math.round((90 - latitude) * 10000)}` so southern markers are in front; bump the selected one higher.
+
+## Pressing one marker opens another
+
+**Cause:** On iOS and Android, a press goes to the marker drawn under the finger, or to the nearest one within 10 pt/dp. A rasterized view's pixels under 25% opacity (shadow room) don't count. Markers with `rasterize={false}` or a `path` take presses on their whole bounds.
+
+**Fix:** Keep the tappable part of the view opaque, give the marker you want on top the higher `zIndex`, and set `opacity={0}` on hidden markers so they take no presses.
 
 ## Center pin / selected coordinate is offset under a sheet
 

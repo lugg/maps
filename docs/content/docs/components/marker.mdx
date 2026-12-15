@@ -39,7 +39,7 @@ import { MapView, Marker } from '@lugg/maps';
 | `zIndex` | `number` | - | Z-index for marker ordering. Higher values render on top |
 | `rotate` | `number` | `0` | Rotation angle in degrees clockwise from north |
 | `scale` | `number` | `1` | Scale factor for the marker. On iOS and Android, `scale={0}` hides a rasterized custom marker. A rasterized custom view is resized, not drawn again, while the scale changes. See [Animating Markers](#animating-markers) |
-| `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. A transparent marker still takes presses |
+| `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. On iOS and Android, a marker at `0` takes no presses |
 | `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). The bitmap is drawn again when the view's size or children change, and on `redraw()`. Set `false` when the marker mounts: on Apple Maps and Android, a later switch keeps the bitmap. On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
 | `centerOnPress` | `boolean` | `true` | Whether the map centers on the marker when pressed |
 | `draggable` | `boolean` | `false` | Whether the marker can be dragged by the user |
@@ -47,7 +47,7 @@ import { MapView, Marker } from '@lugg/maps';
 | `rotateAlongPath` | `boolean` | `false` | Turns the marker to face its direction of travel, along a `path` or a `transitionDuration` move |
 | `transitionDuration` | `number` | `0` | Milliseconds over which the marker glides natively to a new `coordinate` and `rotate`, from where it is. `0` jumps. Ignored while `path` is set |
 | `onPathProgress` | `(event: MarkerPathProgressEvent) => void` | - | Called when the marker passes a keyframe of its `path`, and once when the path starts. Event includes `index` in `coordinates` |
-| `onPress` | `(event: MarkerPressEvent) => void` | - | Called when the marker is pressed. Event includes `coordinate` and `point` |
+| `onPress` | `(event: MarkerPressEvent) => void` | - | Called when the marker is pressed. Event includes `coordinate` and `point`. See [Presses](#presses) |
 | `onDragStart` | `(event: MarkerDragEvent) => void` | - | Called when marker drag starts. Event includes `coordinate` and `point` |
 | `onDragChange` | `(event: MarkerDragEvent) => void` | - | Called continuously as the marker is dragged. Event includes `coordinate` and `point` |
 | `onDragEnd` | `(event: MarkerDragEvent) => void` | - | Called when marker drag ends. Event includes `coordinate` and `point` |
@@ -212,6 +212,14 @@ const markerRef = useRef<MarkerRef>(null);
 On Android, React Native's `<Image>` with a remote source doesn't load inside a rasterized view, and `redraw()` draws it empty. Mount that marker with `rasterize={false}`.
 
 Leave room in the view for its shadow: the bitmap has the view's bounds.
+
+### Presses
+
+On iOS and Android, a press opens the marker drawn under the finger, so overlapping markers open the one you see:
+
+- Pixels of a rasterized view that are less than 25% opaque, such as the room left for a shadow, don't take presses. A press there goes to a marker below, or to the map.
+- A press up to 10 points (dp on Android) from a marker's drawn pixels still opens it. When a press is near several markers, the one drawn under the finger wins, then the nearest.
+- A marker with `rasterize={false}`, and a marker moving along a `path`, take presses on their whole bounds.
 
 ### Animating Markers
 

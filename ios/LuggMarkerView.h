@@ -37,6 +37,24 @@ static inline double LuggWallClockMilliseconds(void) {
 
 @end
 
+// A pixel at least this opaque, of 255, takes taps; a soft shadow doesn't
+static const uint8_t LuggMarkerHitMinAlpha = 64;
+// How far from a marker's opaque pixels a tap still opens it, in points
+static const CGFloat LuggMarkerHitSlop = 10;
+
+// Picks the marker a tap meant from the pixels markers draw. The maps SDKs
+// take taps on a marker image's transparent parts (such as room left for a
+// shadow), so a tap meant for one marker can open another. A marker that
+// draws at the tap wins: the top one by zIndex, and on equal zIndex
+// `preferred` (the SDK's pick). With none, the marker with the nearest opaque
+// pixel wins, the top one on a tie.
+@interface LuggMarkerHitPicker : NSObject
+@property(nonatomic, readonly, nullable) id marker;
+- (instancetype)initWithPreferred:(nullable id)preferred;
+// `distance` from -[LuggMarkerView hitDistanceAtOffset:slop:]
+- (void)addMarker:(id)marker zIndex:(CGFloat)zIndex distance:(CGFloat)distance;
+@end
+
 @protocol LuggMarkerViewDelegate <NSObject>
 @optional
 - (void)markerViewDidLayout:(LuggMarkerView *)markerView;
@@ -85,6 +103,11 @@ static inline double LuggWallClockMilliseconds(void) {
 // resolution
 - (void)setNeedsIconRefresh;
 - (void)resetIconViewTransform;
+// Distance in points from a tap to the nearest opaque pixel the marker draws,
+// or -1 when none is within `slop`. `offset` is the tap's offset from the
+// marker's anchor on the screen, turned back by the marker's rotation. A
+// marker that isn't rasterized counts its bounds as opaque.
+- (CGFloat)hitDistanceAtOffset:(CGPoint)offset slop:(CGFloat)slop;
 - (void)emitPressEventWithPoint:(CGPoint)point;
 - (void)emitDragStartEventWithPoint:(CGPoint)point;
 - (void)emitDragChangeEventWithPoint:(CGPoint)point;

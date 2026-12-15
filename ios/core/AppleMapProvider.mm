@@ -143,6 +143,12 @@ static double tileToLng(NSInteger x, NSInteger z) {
   UITapGestureRecognizer *_tapGesture;
   UILongPressGestureRecognizer *_longPressGesture;
   LuggMarkerView *_activeNonBubbledMarker;
+  // The last marker resolved for a touch, which every annotation view asks
+  // about while UIKit hit-tests
+  __weak UIEvent *_hitEvent;
+  NSTimeInterval _hitTimestamp;
+  CGPoint _hitPoint;
+  __weak LuggMarkerView *_hitMarkerView;
   BOOL _isReselectingAnnotation;
   BOOL _isProgrammaticSelect;
   // Edge insets animation
@@ -698,10 +704,77 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   return nil;
 }
 
+// The marker a tap at `point` on the map meant, from the pixels markers draw
+// (see LuggMarkerHitPicker). MapKit takes taps on an annotation view's
+// transparent parts. Markers on a path move between frames, so they keep
+// their bounds.
+- (nullable LuggMarkerView *)markerViewAtPoint:(CGPoint)point
+                                         event:(nullable UIEvent *)event {
+  if (event && event == _hitEvent && event.timestamp == _hitTimestamp &&
+      fabs(point.x - _hitPoint.x) < 0.5 && fabs(point.y - _hitPoint.y) < 0.5) {
+    return _hitMarkerView;
+  }
+  LuggMarkerHitPicker *picker =
+      [[LuggMarkerHitPicker alloc] initWithPreferred:nil];
+  for (id<MKAnnotation> annotation in _mapView.annotations) {
+    if (![annotation isKindOfClass:[AppleMarkerAnnotation class]] ||
+        [_pathAnnotations containsObject:annotation]) {
+      continue;
+    }
+    LuggMarkerView *markerView =
+        ((AppleMarkerAnnotation *)annotation).markerView;
+    MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
+    if (!markerView || ![view isKindOfClass:[LuggAnnotationView class]] ||
+        view.hidden || view.alpha <= 0) {
+      continue;
+    }
+    CGPoint local = [view convertPoint:point fromView:_mapView];
+    CGSize size = view.bounds.size;
+    CGPoint anchor = markerView.anchor;
+    CGPoint offset = CGPointMake(local.x - size.width * anchor.x,
+                                 local.y - size.height * anchor.y);
+    [picker addMarker:markerView
+               zIndex:markerView.zIndex
+             distance:[markerView hitDistanceAtOffset:offset
+                                                 slop:LuggMarkerHitSlop]];
+  }
+  _hitEvent = event;
+  _hitTimestamp = event.timestamp;
+  _hitPoint = point;
+  _hitMarkerView = picker.marker;
+  return picker.marker;
+}
+
+- (BOOL)annotationView:(LuggAnnotationView *)view
+            markerView:(LuggMarkerView *)markerView
+       takesTapAtPoint:(CGPoint)point
+                 event:(nullable UIEvent *)event {
+  AppleMarkerAnnotation *annotation = (AppleMarkerAnnotation *)view.annotation;
+  if ([_pathAnnotations containsObject:annotation]) {
+    return [view defaultPointInside:point withEvent:event];
+  }
+  if (_activeNonBubbledMarker == markerView) {
+    UIView *contentView = markerView.calloutView.contentView;
+    if (contentView.superview == view &&
+        [contentView pointInside:[contentView convertPoint:point fromView:view]
+                       withEvent:event]) {
+      return YES;
+    }
+  }
+  CGPoint mapPoint = [_mapView convertPoint:point fromView:view];
+  return [self markerViewAtPoint:mapPoint event:event] == markerView;
+}
+
 - (BOOL)hitTestAnnotationAtPoint:(CGPoint)point {
+  if ([self markerViewAtPoint:point event:nil])
+    return YES;
   for (id<MKAnnotation> annotation in _mapView.annotations) {
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
     if (!view)
+      continue;
+    // Custom markers off a path were checked above
+    if ([view isKindOfClass:[LuggAnnotationView class]] &&
+        ![_pathAnnotations containsObject:annotation])
       continue;
     CGPoint local = [view convertPoint:point fromView:_mapView];
     if ([view pointInside:local withEvent:nil])
@@ -866,6 +939,20 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   annotationView.draggable = markerView.draggable;
   annotationView.alpha = markerView.opacity;
   [self addCenterTapGesture:annotationView];
+  __weak AppleMapProvider *weakSelf = self;
+  __weak LuggMarkerView *weakMarkerView = markerView;
+  annotationView.tapTest =
+      ^BOOL(LuggAnnotationView *view, CGPoint point, UIEvent *event) {
+        AppleMapProvider *provider = weakSelf;
+        LuggMarkerView *tappedMarkerView = weakMarkerView;
+        if (!provider || !tappedMarkerView) {
+          return [view defaultPointInside:point withEvent:event];
+        }
+        return [provider annotationView:view
+                             markerView:tappedMarkerView
+                        takesTapAtPoint:point
+                                  event:event];
+      };
 
   [self applyCalloutView:markerView annotationView:annotationView];
 

@@ -3,6 +3,7 @@ package com.luggmaps
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.graphics.createBitmap
@@ -11,6 +12,7 @@ import com.facebook.react.views.view.ReactViewGroup
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.Marker
+import com.luggmaps.core.MarkerHitTest
 import com.luggmaps.events.MarkerDragEvent
 import com.luggmaps.events.MarkerPressEvent
 import com.luggmaps.extensions.dispatchEvent
@@ -199,6 +201,33 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     postDelayed(runnable, ICON_REFRESH_DELAY_MS)
   }
 
+  // Distance in screen pixels from a tap to the nearest opaque pixel the
+  // marker draws, or null when none is within `slop`. (dx, dy) is the tap's
+  // offset from the marker's anchor on the screen, turned back by the marker's
+  // rotation. A marker that isn't rasterized counts its bounds as opaque.
+  fun hitDistance(dx: Float, dy: Float, slop: Float): Float? {
+    val (width, height) = measureContentBounds()
+    val w = width * scale
+    val h = height * scale
+    if (w <= 0f || h <= 0f) return null
+    val x = dx + anchorX * w
+    val y = dy + anchorY * h
+    val bitmap = (if (rasterize) contentBitmap else null)
+      ?: return MarkerHitTest.distanceToOpaque(1, 1, w, h, x, y, slop) { _, _ -> true }
+
+    val cellWidth = w / bitmap.width
+    val cellHeight = h / bitmap.height
+    val columns = MarkerHitTest.cellRange(bitmap.width, cellWidth, x, slop)
+    val rows = MarkerHitTest.cellRange(bitmap.height, cellHeight, y, slop)
+    if (columns.isEmpty() || rows.isEmpty()) return null
+    val stride = columns.last - columns.first + 1
+    val pixels = IntArray(stride * (rows.last - rows.first + 1))
+    bitmap.getPixels(pixels, 0, stride, columns.first, rows.first, stride, rows.last - rows.first + 1)
+    return MarkerHitTest.distanceToOpaque(bitmap.width, bitmap.height, cellWidth, cellHeight, x, y, slop) { i, j ->
+      Color.alpha(pixels[(j - rows.first) * stride + (i - columns.first)]) >= MarkerHitTest.MIN_ALPHA
+    }
+  }
+
   fun redraw() {
     invalidateIcon()
     if (rasterize && marker != null) post(redrawRunnable)
@@ -312,6 +341,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
 
   // no-op: avoid accessibility traversal of detached marker children
   override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {}
+
   override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent): Boolean = false
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
