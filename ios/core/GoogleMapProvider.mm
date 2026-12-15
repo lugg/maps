@@ -635,7 +635,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
     LuggMarkerPath *path = [_markerPaths objectForKey:marker];
     // A live icon view fades itself, so the SDK marker stays opaque
     if (!view || !view.hasCustomView || marker.map == nil ||
-        view.opacity <= 0 || [path isActiveAt:now]) {
+        view.opacity < LuggMarkerMinVisibleAlpha || [path isActiveAt:now]) {
       continue;
     }
     // Core Animation leaves the model at the start of a completed path.
@@ -680,7 +680,8 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 - (nullable GMSMarker *)resolveTappedMarker:(GMSMarker *)clicked
                                         tap:(nullable NSValue *)tap {
   LuggMarkerView *view = [_markerToViewMap objectForKey:clicked];
-  BOOL hidden = view ? view.opacity <= 0 : clicked.opacity <= 0;
+  BOOL hidden =
+      (view ? view.opacity : clicked.opacity) < LuggMarkerMinVisibleAlpha;
   if (!hidden && (!view || !view.hasCustomView ||
                   [view.path isActiveAt:LuggWallClockMilliseconds()])) {
     return clicked;

@@ -42,6 +42,9 @@ static inline double LuggWallClockMilliseconds(void) {
 static const uint8_t LuggMarkerHitMinAlpha = 64;
 // How far from a marker's opaque pixels a tap still opens it, in points
 static const CGFloat LuggMarkerHitSlop = 10;
+// A marker less opaque than this takes no taps. UIKit's hit-testing skips
+// views below it, so a fading Apple Maps marker can't take the tap anyway.
+static const CGFloat LuggMarkerMinVisibleAlpha = 0.01;
 
 // Picks the marker a tap meant from the pixels markers draw. The maps SDKs
 // take taps on a marker image's transparent parts (such as room left for a

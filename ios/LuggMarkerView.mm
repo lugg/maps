@@ -447,16 +447,18 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
 
 // Distance from `point` to the nearest opaque cell of a columns x rows image
 // drawn with cells of cellWidth x cellHeight, or -1 when none is within
-// `slop`. Without `alpha` every cell is opaque.
+// `slop`. Without `alpha` every cell is opaque. A cell whose far edge is
+// exactly `slop` away counts.
 static CGFloat LuggDistanceToOpaque(const uint8_t *_Nullable alpha,
                                     size_t columns, size_t rows,
                                     CGFloat cellWidth, CGFloat cellHeight,
                                     CGPoint point, CGFloat slop) {
   NSInteger firstColumn =
-      MAX(0, (NSInteger)floor((point.x - slop) / cellWidth));
+      MAX(0, (NSInteger)ceil((point.x - slop) / cellWidth) - 1);
   NSInteger lastColumn = MIN((NSInteger)columns - 1,
                              (NSInteger)floor((point.x + slop) / cellWidth));
-  NSInteger firstRow = MAX(0, (NSInteger)floor((point.y - slop) / cellHeight));
+  NSInteger firstRow =
+      MAX(0, (NSInteger)ceil((point.y - slop) / cellHeight) - 1);
   NSInteger lastRow =
       MIN((NSInteger)rows - 1, (NSInteger)floor((point.y + slop) / cellHeight));
   CGFloat best = CGFLOAT_MAX;

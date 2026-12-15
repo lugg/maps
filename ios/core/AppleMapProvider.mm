@@ -729,7 +729,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
     if (!markerView || [markerView.path isActiveAt:now] ||
         ![view isKindOfClass:[LuggAnnotationView class]] || view.hidden ||
-        view.alpha <= 0) {
+        view.alpha < LuggMarkerMinVisibleAlpha) {
       continue;
     }
     CGPoint local = [view convertPoint:point fromView:_mapView];
@@ -774,7 +774,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     return YES;
   for (id<MKAnnotation> annotation in _mapView.annotations) {
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
-    if (!view || view.hidden || view.alpha <= 0)
+    if (!view || view.hidden || view.alpha < LuggMarkerMinVisibleAlpha)
       continue;
     // Stationary custom markers were checked above
     if ([view isKindOfClass:[LuggAnnotationView class]] &&

@@ -39,7 +39,7 @@ import { MapView, Marker } from '@lugg/maps';
 | `zIndex` | `number` | - | Z-index for marker ordering. Higher values render on top |
 | `rotate` | `number` | `0` | Rotation angle in degrees clockwise from north |
 | `scale` | `number` | `1` | Scale factor for the marker. On iOS and Android, `scale={0}` hides a rasterized custom marker. A rasterized custom view is resized, not drawn again, while the scale changes. See [Animating Markers](#animating-markers) |
-| `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. On iOS and Android, a marker at `0` takes no presses |
+| `opacity` | `number` | `1` | Opacity of the marker, from `0` to `1`. Applied by the map, so a rasterized custom view is not drawn again. A marker below `0.01` on iOS, or at `0` on Android, takes no presses |
 | `rasterize` | `boolean` | `true` | Rasterize custom marker view to bitmap (iOS/Android). The bitmap is drawn again when the view's size or children change, and on `redraw()`. Set `false` when the marker mounts: on Apple Maps and Android, a later switch keeps the bitmap. On web, `false` positions the custom view between pixels so markers moved every frame glide. Markers with `title`, `callout` or `draggable` keep whole-pixel positioning |
 | `centerOnPress` | `boolean` | `true` | Whether the map centers on the marker when pressed |
 | `draggable` | `boolean` | `false` | Whether the marker can be dragged by the user |
