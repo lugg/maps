@@ -20,6 +20,34 @@ object MarkerHitTest {
 
   class Candidate<T>(val marker: T, val zIndex: Float, val distance: Float, val wrapperIndex: Int = 0)
 
+  class Tap(val x: Float, val y: Float)
+
+  class TapRecorder {
+    private var point: Tap? = null
+    private var endedAt: Long? = null
+
+    fun begin(x: Float, y: Float) {
+      point = Tap(x, y)
+      endedAt = null
+    }
+
+    fun end(time: Long) {
+      endedAt = time
+    }
+
+    fun discard() {
+      point = null
+    }
+
+    fun take(now: Long): Tap? {
+      val tap = point
+      discard()
+      // The SDK may wait for a possible double tap before reporting a click.
+      val end = endedAt ?: return null
+      return if (now - end <= 500L) tap else null
+    }
+  }
+
   // The SDK turns a rasterized marker's image with the marker. A live view
   // (rasterize={false}) is drawn over the map upright, whatever the marker's
   // rotation.

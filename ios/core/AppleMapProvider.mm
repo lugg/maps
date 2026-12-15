@@ -719,16 +719,17 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
         return LuggCompareDrawingOrder(candidate, current) ==
                NSOrderedDescending;
       }];
+  double now = LuggWallClockMilliseconds();
   for (id<MKAnnotation> annotation in _mapView.annotations) {
-    if (![annotation isKindOfClass:[AppleMarkerAnnotation class]] ||
-        [_pathAnnotations containsObject:annotation]) {
+    if (![annotation isKindOfClass:[AppleMarkerAnnotation class]]) {
       continue;
     }
     LuggMarkerView *markerView =
         ((AppleMarkerAnnotation *)annotation).markerView;
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
-    if (!markerView || ![view isKindOfClass:[LuggAnnotationView class]] ||
-        view.hidden || view.alpha <= 0) {
+    if (!markerView || [markerView.path isActiveAt:now] ||
+        ![view isKindOfClass:[LuggAnnotationView class]] || view.hidden ||
+        view.alpha <= 0) {
       continue;
     }
     CGPoint local = [view convertPoint:point fromView:_mapView];
@@ -753,8 +754,7 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
             markerView:(LuggMarkerView *)markerView
        takesTapAtPoint:(CGPoint)point
                  event:(nullable UIEvent *)event {
-  AppleMarkerAnnotation *annotation = (AppleMarkerAnnotation *)view.annotation;
-  if ([_pathAnnotations containsObject:annotation]) {
+  if ([markerView.path isActiveAt:LuggWallClockMilliseconds()]) {
     return [view defaultPointInside:point withEvent:event];
   }
   if (_activeNonBubbledMarker == markerView) {
@@ -776,9 +776,10 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
     if (!view || view.hidden || view.alpha <= 0)
       continue;
-    // Custom markers off a path were checked above
+    // Stationary custom markers were checked above
     if ([view isKindOfClass:[LuggAnnotationView class]] &&
-        ![_pathAnnotations containsObject:annotation])
+        ![((AppleMarkerAnnotation *)annotation).markerView.path
+            isActiveAt:LuggWallClockMilliseconds()])
       continue;
     CGPoint local = [view convertPoint:point fromView:_mapView];
     if ([view pointInside:local withEvent:nil])

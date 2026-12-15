@@ -99,6 +99,11 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
   val hasPath: Boolean
     get() = pathTimes.size >= 2 && pathTimes.size == pathLatitudes.size
 
+  private val pathDuration: Double
+    get() = pathTimes.last() - pathTimes.first()
+
+  fun hasActivePath(now: Double): Boolean = hasPath && (pathLoop || now - pathStartTime < pathDuration)
+
   // A path overrides coordinate, and rotate when the path has rotations
   val displayLatitude: Double
     get() = if (hasPath) pathLatitude else latitude
@@ -451,7 +456,7 @@ class LuggMarkerView(context: Context) : ReactViewGroup(context) {
     if (!hasPath) return
     val times = pathTimes
     val last = times.size - 1
-    val duration = times[last] - times[0]
+    val duration = pathDuration
     val elapsed = now - pathStartTime
     val phase = if (pathLoop && duration > 0) {
       ((elapsed % duration) + duration) % duration

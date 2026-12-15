@@ -111,6 +111,10 @@ static BOOL LuggMarkerPathPropsActive(const LuggMarkerViewProps &props) {
   return MIN(MAX(elapsed, 0), _duration);
 }
 
+- (BOOL)isActiveAt:(double)now {
+  return [self progressAt:now] < _duration;
+}
+
 - (CLLocationCoordinate2D)coordinateAt:(double)now
                               rotation:(CLLocationDegrees *)rotation {
   double t = [self progressAt:now];
@@ -481,6 +485,10 @@ static CGFloat LuggDistanceToOpaque(const uint8_t *_Nullable alpha,
 // The alpha channel of the rendered icon, one byte per pixel from the top
 // row, kept until the render changes
 - (nullable NSData *)iconAlpha {
+  // MapKit shows the live view until the first deferred render.
+  if (!_iconImage) {
+    [self createScaledIconImage];
+  }
   CGImageRef image = _iconImage.CGImage;
   if (!image) {
     return nil;

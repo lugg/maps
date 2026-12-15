@@ -6,6 +6,39 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MarkerHitTestTest {
+  @Test
+  fun completedTapIsConsumedOnce() {
+    val recorder = MarkerHitTest.TapRecorder()
+    recorder.begin(3f, 7f)
+    recorder.end(1000)
+    val tap = recorder.take(1300)!!
+    assertEquals(3f, tap.x, 0f)
+    assertEquals(7f, tap.y, 0f)
+    assertNull(recorder.take(1301))
+  }
+
+  @Test
+  fun cancelledOrExpiredTapCannotRedirectAnotherClick() {
+    val recorder = MarkerHitTest.TapRecorder()
+    recorder.begin(3f, 7f)
+    recorder.discard()
+    recorder.end(1000)
+    assertNull(recorder.take(1010))
+
+    recorder.begin(4f, 8f)
+    recorder.end(2000)
+    assertNull(recorder.take(2501))
+  }
+
+  @Test
+  fun newTouchDoesNotInheritPreviousTapTime() {
+    val recorder = MarkerHitTest.TapRecorder()
+    recorder.begin(3f, 7f)
+    recorder.end(1000)
+    recorder.begin(4f, 8f)
+    assertNull(recorder.take(1100))
+  }
+
   // A 10 x 10 image, opaque in its 4 x 4 middle (cells 3..6), like a tile
   // with room left around it for a shadow
   private val tile = { i: Int, j: Int -> i in 3..6 && j in 3..6 }

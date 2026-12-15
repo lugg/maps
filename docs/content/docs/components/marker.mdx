@@ -220,7 +220,7 @@ On iOS and Android, a press opens the marker drawn under the finger, so overlapp
 - Pixels of a rasterized view that are less than 25% opaque, such as the room left for a shadow, don't take presses. A press there goes to a marker below, or to the map.
 - A press up to 10 points (dp on Android) from a marker's drawn pixels still opens it. When a press is near several markers, the one drawn under the finger wins, then the nearest. On a tie, the one drawn on top wins.
 - A marker with `rasterize={false}` takes presses on its whole view. On Android, these views stay upright. On Android and on Google Maps on iOS, they draw above rasterized markers regardless of `zIndex`. At equal distance, the top live view wins.
-- A marker moving along a `path` takes presses on its whole bounds.
+- During a `path` or `transitionDuration` move, the native map handles presses on the marker. Pixel hit testing resumes at the end of a non-looping move.
 
 ### Animating Markers
 

@@ -30,6 +30,7 @@ static inline double LuggWallClockMilliseconds(void) {
 // Milliseconds into the path at wall-clock `now`, wrapped into a lap when
 // looping.
 - (double)progressAt:(double)now;
+- (BOOL)isActiveAt:(double)now;
 // Position at wall-clock `now`. Sets `rotation` only when the path has
 // rotations.
 - (CLLocationCoordinate2D)coordinateAt:(double)now
