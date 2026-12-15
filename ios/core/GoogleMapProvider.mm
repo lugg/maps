@@ -521,7 +521,12 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
   // A tap just outside a marker's pixels still opens it
   GMSMarker *marker = [self markerAtPoint:point preferred:nil];
   if (marker) {
-    [self pressMarker:marker resolved:YES];
+    // Google deselects the current marker after this callback returns.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      if (marker.map == mapView) {
+        [self pressMarker:marker resolved:YES];
+      }
+    });
     return;
   }
   [self pressMapAtPoint:point];
@@ -573,8 +578,10 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 // without a custom view draw the SDK's pin, so they aren't checked.
 - (nullable GMSMarker *)markerAtPoint:(CGPoint)point
                             preferred:(nullable GMSMarker *)preferred {
-  LuggMarkerHitPicker *picker =
-      [[LuggMarkerHitPicker alloc] initWithPreferred:preferred];
+  LuggMarkerHitPicker *picker = [[LuggMarkerHitPicker alloc]
+      initWithTieBreaker:^BOOL(id candidate, id current) {
+        return current != preferred;
+      }];
   for (GMSMarker *marker in _markerToViewMap) {
     LuggMarkerView *view = [_markerToViewMap objectForKey:marker];
     // A live icon view fades itself, so the SDK marker stays opaque
@@ -624,6 +631,7 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 
   GMSMarker *marker = [self resolveTappedMarker:clicked];
   if (!marker) {
+    mapView.selectedMarker = nil;
     [self pressMapAtPoint:_touchRecorder.lastTouchPoint];
     return YES;
   }

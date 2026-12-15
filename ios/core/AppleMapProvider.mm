@@ -704,15 +704,6 @@ MKMapType LuggMKMapTypeFromMapType(LuggMapViewMapType mapType) {
   return nil;
 }
 
-static NSArray<NSNumber *> *LuggIndexes(NSUInteger count) {
-  NSMutableArray<NSNumber *> *indexes =
-      [NSMutableArray arrayWithCapacity:count];
-  for (NSUInteger i = 0; i < count; i++) {
-    [indexes addObject:@(i)];
-  }
-  return indexes;
-}
-
 // Which of two views Core Animation draws on top: below their closest common
 // ancestor, the branch with the higher zPosition, then the later subview
 static NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
@@ -762,8 +753,11 @@ static NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
       fabs(point.x - _hitPoint.x) < 0.5 && fabs(point.y - _hitPoint.y) < 0.5) {
     return _hitMarkerView;
   }
-  NSMutableArray<MKAnnotationView *> *views = [NSMutableArray array];
-  NSMutableArray<LuggMarkerView *> *markerViews = [NSMutableArray array];
+  LuggMarkerHitPicker *picker = [[LuggMarkerHitPicker alloc]
+      initWithTieBreaker:^BOOL(id candidate, id current) {
+        return LuggCompareDrawingOrder(candidate, current) ==
+               NSOrderedDescending;
+      }];
   for (id<MKAnnotation> annotation in _mapView.annotations) {
     if (![annotation isKindOfClass:[AppleMarkerAnnotation class]] ||
         [_pathAnnotations containsObject:annotation]) {
@@ -776,27 +770,12 @@ static NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
         view.hidden || view.alpha <= 0) {
       continue;
     }
-    [views addObject:view];
-    [markerViews addObject:markerView];
-  }
-  // The picker keeps the last of equally good markers, so they go in from the
-  // bottom of the drawing order to the top
-  NSArray<NSNumber *> *order = [LuggIndexes(views.count)
-      sortedArrayUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
-        return LuggCompareDrawingOrder(views[a.unsignedIntegerValue],
-                                       views[b.unsignedIntegerValue]);
-      }];
-  LuggMarkerHitPicker *picker =
-      [[LuggMarkerHitPicker alloc] initWithPreferred:nil];
-  for (NSNumber *index in order) {
-    MKAnnotationView *view = views[index.unsignedIntegerValue];
-    LuggMarkerView *markerView = markerViews[index.unsignedIntegerValue];
     CGPoint local = [view convertPoint:point fromView:_mapView];
     CGSize size = view.bounds.size;
     CGPoint anchor = markerView.anchor;
     CGPoint offset = CGPointMake(local.x - size.width * anchor.x,
                                  local.y - size.height * anchor.y);
-    [picker addMarker:markerView
+    [picker addMarker:view
                zIndex:markerView.zIndex
              distance:[markerView hitDistanceAtOffset:offset
                                                  slop:LuggMarkerHitSlop]];
@@ -804,8 +783,9 @@ static NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
   _hitEvent = event;
   _hitTimestamp = event.timestamp;
   _hitPoint = point;
-  _hitMarkerView = picker.marker;
-  return picker.marker;
+  MKAnnotationView *winner = picker.marker;
+  _hitMarkerView = ((AppleMarkerAnnotation *)winner.annotation).markerView;
+  return _hitMarkerView;
 }
 
 - (BOOL)annotationView:(LuggAnnotationView *)view
@@ -833,7 +813,7 @@ static NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
     return YES;
   for (id<MKAnnotation> annotation in _mapView.annotations) {
     MKAnnotationView *view = [_mapView viewForAnnotation:annotation];
-    if (!view)
+    if (!view || view.hidden || view.alpha <= 0)
       continue;
     // Custom markers off a path were checked above
     if ([view isKindOfClass:[LuggAnnotationView class]] &&

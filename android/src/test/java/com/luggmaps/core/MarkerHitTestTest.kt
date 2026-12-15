@@ -75,6 +75,22 @@ class MarkerHitTestTest {
   }
 
   @Test
+  fun liveViewAboveMapWinsOverSdkPickAndZIndex() {
+    val raster = Candidate("raster", 10f, 0f)
+    val live = Candidate("live", 0f, 0f, wrapperIndex = 1)
+    assertEquals("live", MarkerHitTest.pick(listOf(live, raster), preferred = "raster"))
+    assertEquals("live", MarkerHitTest.pick(listOf(raster, live), preferred = "raster"))
+  }
+
+  @Test
+  fun liveViewsUseWrapperOrderOnlyOnDistanceTies() {
+    val first = Candidate("first", 10f, 0f, wrapperIndex = 1)
+    val second = Candidate("second", 0f, 0f, wrapperIndex = 2)
+    val nearby = Candidate("nearby", 20f, 1f, wrapperIndex = 3)
+    assertEquals("second", MarkerHitTest.pick(listOf(second, first, nearby), preferred = "first"))
+  }
+
+  @Test
   fun equalZIndexAtTapPrefersSdkPickThenLast() {
     val candidates = listOf(Candidate("first", 1f, 0f), Candidate("second", 1f, 0f), Candidate("third", 1f, 0f))
     assertEquals("second", MarkerHitTest.pick(candidates, preferred = "second"))

@@ -667,14 +667,14 @@ Class<RCTComponentViewProtocol> LuggMarkerViewCls(void) {
 @end
 
 @implementation LuggMarkerHitPicker {
-  id _preferred;
+  BOOL (^_tieBreaker)(id, id);
   CGFloat _zIndex;
   CGFloat _distance;
 }
 
-- (instancetype)initWithPreferred:(id)preferred {
+- (instancetype)initWithTieBreaker:(BOOL (^)(id, id))tieBreaker {
   if (self = [super init]) {
-    _preferred = preferred;
+    _tieBreaker = [tieBreaker copy];
   }
   return self;
 }
@@ -698,7 +698,7 @@ Class<RCTComponentViewProtocol> LuggMarkerViewCls(void) {
       if (zIndex < _zIndex) {
         return;
       }
-    } else if (_marker == _preferred) {
+    } else if (!_tieBreaker(marker, _marker)) {
       return;
     }
   }

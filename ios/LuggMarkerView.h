@@ -45,12 +45,12 @@ static const CGFloat LuggMarkerHitSlop = 10;
 // Picks the marker a tap meant from the pixels markers draw. The maps SDKs
 // take taps on a marker image's transparent parts (such as room left for a
 // shadow), so a tap meant for one marker can open another. A marker that
-// draws at the tap wins: the top one by zIndex, and on equal zIndex
-// `preferred` (the SDK's pick). With none, the marker with the nearest opaque
-// pixel wins, the top one on a tie.
+// draws at the tap wins, otherwise the nearest opaque pixel wins. Break
+// ties by zIndex, then by the provider's drawing order.
 @interface LuggMarkerHitPicker : NSObject
 @property(nonatomic, readonly, nullable) id marker;
-- (instancetype)initWithPreferred:(nullable id)preferred;
+- (instancetype)initWithTieBreaker:(BOOL (^)(id candidate,
+                                             id current))tieBreaker;
 // `distance` from -[LuggMarkerView hitDistanceAtOffset:slop:]
 - (void)addMarker:(id)marker zIndex:(CGFloat)zIndex distance:(CGFloat)distance;
 @end

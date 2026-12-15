@@ -18,7 +18,7 @@ object MarkerHitTest {
   // How far from a marker's opaque pixels a tap still opens it, in dp
   const val SLOP_DP = 10f
 
-  class Candidate<T>(val marker: T, val zIndex: Float, val distance: Float)
+  class Candidate<T>(val marker: T, val zIndex: Float, val distance: Float, val wrapperIndex: Int = 0)
 
   // The SDK turns a rasterized marker's image with the marker. A live view
   // (rasterize={false}) is drawn over the map upright, whatever the marker's
@@ -74,9 +74,8 @@ object MarkerHitTest {
     return if (best == Float.MAX_VALUE) null else best
   }
 
-  // A marker that draws at the tap wins: the top one by zIndex, and on equal
-  // zIndex `preferred` (the SDK's pick), else the last. With none, the marker
-  // with the nearest opaque pixel wins, the top one on a tie.
+  // Live views draw above the map (child 0) in wrapper order. Only markers
+  // inside the map share the SDK's zIndex and preferred marker.
   fun <T> pick(candidates: List<Candidate<T>>, preferred: T? = null): T? {
     var best: Candidate<T>? = null
     for (candidate in candidates) {
@@ -91,6 +90,7 @@ object MarkerHitTest {
     val currentOnTap = current.distance == 0f
     if (onTap != currentOnTap) return onTap
     if (!onTap && candidate.distance != current.distance) return candidate.distance < current.distance
+    if (candidate.wrapperIndex != current.wrapperIndex) return candidate.wrapperIndex > current.wrapperIndex
     if (candidate.zIndex != current.zIndex) return candidate.zIndex > current.zIndex
     if (current.marker == preferred) return false
     return true

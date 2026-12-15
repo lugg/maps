@@ -407,6 +407,7 @@ class GoogleMapProvider(private val context: Context) :
   // markers without a custom view draw the SDK's pin, so they aren't checked.
   private fun markerAt(x: Float, y: Float, preferred: Marker?): Marker? {
     val map = googleMap ?: return null
+    val wrapper = wrapperView ?: return null
     val slop = MarkerHitTest.SLOP_DP * context.resources.displayMetrics.density
     val candidates = ArrayList<MarkerHitTest.Candidate<Marker>>()
     for ((marker, view) in markerToViewMap) {
@@ -415,7 +416,8 @@ class GoogleMapProvider(private val context: Context) :
       val rotation = MarkerHitTest.drawnRotation(view.rasterize, marker.rotation)
       val (offsetX, offsetY) = MarkerHitTest.unrotate(x - anchor.x, y - anchor.y, rotation)
       val distance = view.hitDistance(offsetX, offsetY, slop) ?: continue
-      candidates.add(MarkerHitTest.Candidate(marker, marker.zIndex, distance))
+      val wrapperIndex = if (view in liveMarkerViews) wrapper.indexOfChild(view.contentView) else 0
+      candidates.add(MarkerHitTest.Candidate(marker, marker.zIndex, distance, wrapperIndex))
     }
     return MarkerHitTest.pick(candidates, preferred)
   }
