@@ -123,7 +123,7 @@ Common issues with `@lugg/maps`, organized by symptom.
 
 ## Pressing one marker opens another
 
-**Cause:** On iOS and Android, a press goes to the marker drawn under the finger, or to the nearest one within 10 pt/dp. A rasterized view's pixels under 25% opacity (shadow room) don't count. Markers with `rasterize={false}` or a `path` take presses on their whole bounds.
+**Cause:** On iOS and Android, a press goes to the marker drawn under the finger, or to the nearest one within 10 pt/dp. A rasterized view's pixels under 25% opacity (shadow room) don't count. Markers with `rasterize={false}` take presses on their whole view as drawn (upright on Android, where `rotate` doesn't turn it), and markers on a `path` on their whole bounds. On a tie, the marker drawn on top wins.
 
 **Fix:** Keep the tappable part of the view opaque, give the marker you want on top the higher `zIndex`, and set `opacity={0}` on hidden markers so they take no presses.
 

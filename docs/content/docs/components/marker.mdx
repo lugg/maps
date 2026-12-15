@@ -218,8 +218,9 @@ Leave room in the view for its shadow: the bitmap has the view's bounds.
 On iOS and Android, a press opens the marker drawn under the finger, so overlapping markers open the one you see:
 
 - Pixels of a rasterized view that are less than 25% opaque, such as the room left for a shadow, don't take presses. A press there goes to a marker below, or to the map.
-- A press up to 10 points (dp on Android) from a marker's drawn pixels still opens it. When a press is near several markers, the one drawn under the finger wins, then the nearest.
-- A marker with `rasterize={false}`, and a marker moving along a `path`, take presses on their whole bounds.
+- A press up to 10 points (dp on Android) from a marker's drawn pixels still opens it. When a press is near several markers, the one drawn under the finger wins, then the nearest. On a tie, the one drawn on top wins.
+- A marker with `rasterize={false}` takes presses on its whole view, where the view is drawn. On Android, `rotate` doesn't turn that view, so it takes presses upright.
+- A marker moving along a `path` takes presses on its whole bounds.
 
 ### Animating Markers
 
