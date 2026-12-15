@@ -55,6 +55,12 @@ static const CGFloat LuggMarkerHitSlop = 10;
 - (void)addMarker:(id)marker zIndex:(CGFloat)zIndex distance:(CGFloat)distance;
 @end
 
+// Which of two views Core Animation draws on top: below their closest common
+// ancestor, the branch with the higher zPosition, then the later subview.
+// NSOrderedSame when they don't share an ancestor.
+FOUNDATION_EXTERN NSComparisonResult LuggCompareDrawingOrder(UIView *a,
+                                                             UIView *b);
+
 @protocol LuggMarkerViewDelegate <NSObject>
 @optional
 - (void)markerViewDidLayout:(LuggMarkerView *)markerView;

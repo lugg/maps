@@ -677,6 +677,43 @@ Class<RCTComponentViewProtocol> LuggMarkerViewCls(void) {
 
 @end
 
+NSComparisonResult LuggCompareDrawingOrder(UIView *a, UIView *b) {
+  if (a == b) {
+    return NSOrderedSame;
+  }
+  NSMutableArray<UIView *> *ancestors = [NSMutableArray array];
+  for (UIView *view = a; view; view = view.superview) {
+    [ancestors addObject:view];
+  }
+  UIView *branchB = nil;
+  UIView *common = b;
+  while (common && ![ancestors containsObject:common]) {
+    branchB = common;
+    common = common.superview;
+  }
+  if (!common) {
+    return NSOrderedSame;
+  }
+  if (common == a) {
+    return NSOrderedAscending;
+  }
+  if (common == b) {
+    return NSOrderedDescending;
+  }
+  UIView *branchA = ancestors[[ancestors indexOfObject:common] - 1];
+  CGFloat zA = branchA.layer.zPosition;
+  CGFloat zB = branchB.layer.zPosition;
+  if (zA != zB) {
+    return zA < zB ? NSOrderedAscending : NSOrderedDescending;
+  }
+  NSUInteger indexA = [common.subviews indexOfObject:branchA];
+  NSUInteger indexB = [common.subviews indexOfObject:branchB];
+  if (indexA == indexB) {
+    return NSOrderedSame;
+  }
+  return indexA < indexB ? NSOrderedAscending : NSOrderedDescending;
+}
+
 @implementation LuggMarkerHitPicker {
   BOOL (^_tieBreaker)(id, id);
   CGFloat _zIndex;

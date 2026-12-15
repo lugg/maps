@@ -579,7 +579,17 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
 - (nullable GMSMarker *)markerAtPoint:(CGPoint)point
                             preferred:(nullable GMSMarker *)preferred {
   LuggMarkerHitPicker *picker = [[LuggMarkerHitPicker alloc]
-      initWithTieBreaker:^BOOL(id candidate, id current) {
+      initWithTieBreaker:^BOOL(GMSMarker *candidate, GMSMarker *current) {
+        if (candidate.iconView && current.iconView) {
+          NSComparisonResult order =
+              LuggCompareDrawingOrder(candidate.iconView, current.iconView);
+          if (order != NSOrderedSame) {
+            return order == NSOrderedDescending;
+          }
+          if (candidate.zIndex != current.zIndex) {
+            return candidate.zIndex > current.zIndex;
+          }
+        }
         return current != preferred;
       }];
   BOOL preferredUnmeasured = NO;
@@ -613,7 +623,11 @@ LuggInterfaceStyleFromTheme(facebook::react::LuggMapViewTheme theme) {
         continue;
       }
     }
-    [picker addMarker:marker zIndex:marker.zIndex distance:distance];
+    // The SDK draws live icon views above every marker image, whatever their
+    // zIndex, so live markers tie here and their drawing order decides
+    [picker addMarker:marker
+               zIndex:view.rasterize ? marker.zIndex : INFINITY
+             distance:distance];
   }
   // A live marker that can't be measured keeps the SDK's pick
   return picker.marker ?: (preferredUnmeasured ? preferred : nil);
