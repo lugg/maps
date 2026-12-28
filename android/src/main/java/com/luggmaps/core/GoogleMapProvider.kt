@@ -231,6 +231,9 @@ class GoogleMapProvider(private val context: Context) :
     polygonToViewMap.clear()
     circleToViewMap.clear()
     groundOverlayToViewMap.clear()
+    // googleMap.clear() removes the markers. A redraw still posted for one must
+    // find none: setIcon on a removed marker throws on the legacy renderer.
+    markerToViewMap.values.forEach { it.marker = null }
     markerToViewMap.clear()
     wrapperView?.touchEventHandler = null
     tapRecorder.discard()
